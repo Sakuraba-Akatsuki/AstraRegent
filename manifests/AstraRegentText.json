@@ -1,0 +1,13 @@
+{
+  "id": "AstraRegentText",
+  "name": "Astra星穹龙姬 · 文本（简体中文）",
+  "author": "樱庭晓",
+  "pck_name": "AstraRegentText",
+  "description": "将储君的角色名、简介、战斗/事件台词及 7 段 Epoch 时间线剧情替换为 Astra（星穹龙姬）设定，保留其他角色全部原版词条并支持在设置中一键切回原版。仅简体中文。",
+  "version": "0.3.5",
+  "min_game_version": "0.114.0",
+  "has_pck": true,
+  "has_dll": false,
+  "dependencies": [],
+  "affects_gameplay": false
+}

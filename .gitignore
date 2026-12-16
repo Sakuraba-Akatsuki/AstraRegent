@@ -1,0 +1,14 @@
+/build/
+**/bin/
+**/obj/
+*.user
+*.suo
+.vs/
+.vscode/
+.idea/
+.env*
+*.zip
+*.pck
+*.dll
+*.log
+.DS_Store

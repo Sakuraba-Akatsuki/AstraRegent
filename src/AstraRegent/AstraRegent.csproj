@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <DefineConstants>$(DefineConstants);ASTRA_COLORLESS_FRAME</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../Shared/*.cs" Link="Shared/%(Filename)%(Extension)" />
+    <Reference Include="BaseLib" HintPath="$(WorkshopDir)/3737335127/BaseLib/BaseLib.dll" Private="false" />
+    <Reference Include="STS2-RitsuLib.Settings" HintPath="$(WorkshopDir)/3747602295/shared/STS2-RitsuLib.Settings.dll" Private="false" />
+    <Reference Include="STS2-RitsuLib.Shared" HintPath="$(WorkshopDir)/3747602295/shared/STS2-RitsuLib.Shared.dll" Private="false" />
+  </ItemGroup>
+</Project>

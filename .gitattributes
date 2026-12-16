@@ -1,0 +1,6 @@
+# Treat runtime files as byte-exact inputs for Godot PCK reconstruction.
+* text=auto eol=lf
+godot/** -text
+manifests/** -text
+docs/*.txt -text
+docs/previews/*.jpg binary

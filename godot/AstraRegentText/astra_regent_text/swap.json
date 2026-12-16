@@ -1,0 +1,166 @@
+{
+  "characters": {
+    "REGENT.title": [
+      "Astra（星穹龙姬）",
+      "储君"
+    ],
+    "REGENT.shortTitle": [
+      "Astra",
+      "储君"
+    ],
+    "REGENT.titleObject": [
+      "Astra",
+      "储君"
+    ],
+    "REGENT.description": [
+      "自群星轨道彼端降临的白龙星姬，以精密星图俯瞰万象。\n[yellow]Astra[/yellow]掌御群星与圣剑之力，至于琐碎之事——自然交由她的星灵阵列代劳。",
+      "群星王座的继承人。\n拥有宇宙的力量，但总是让他的仆从们去做各种事情。"
+    ],
+    "REGENT.cardsModifierTitle": [
+      "Astra 卡牌",
+      "储君卡牌"
+    ],
+    "REGENT.cardsModifierDescription": [
+      "Astra 的卡牌现在会出现在奖励和商店中。",
+      "储君的卡牌现在会出现在奖励和商店中。"
+    ],
+    "REGENT.aromaPrinciple": [
+      "[sine][purple]雪松、冷冽星尘与月华的气息……[/purple][/sine]",
+      "[sine][orange]我是下一任群星之王……[/orange][/sine]"
+    ],
+    "REGENT.banter.alive.endTurnPing": [
+      "星轨不等人，请继续。",
+      "我等着！！"
+    ],
+    "REGENT.banter.dead.endTurnPing": [
+      "……星环静默。",
+      "……"
+    ],
+    "REGENT.bestiaryQuote": [
+      "这份异常样本，尚未收录进我的星图。",
+      "我还没有击败过这个敌人！"
+    ],
+    "REGENT.eventDeathPrevention": [
+      "星轨尚未收束，我绝无理由止步于此。",
+      "为了我的队伍，我必须活下去！！"
+    ],
+    "REGENT.goldMonologue": [
+      "[sine]这些碎金……倒勉强够重铸几枚星灵核心。[/sine]",
+      "[sine]我可以用这来征召一支不是白痴的军队……[/sine]"
+    ],
+    "REGENT.possessiveAdjective": [
+      "殿下的",
+      "殿下的"
+    ],
+    "REGENT.pronounObject": [
+      "殿下",
+      "殿下"
+    ],
+    "REGENT.pronounPossessive": [
+      "殿下的",
+      "殿下的"
+    ],
+    "REGENT.pronounSubject": [
+      "殿下",
+      "殿下"
+    ]
+  },
+  "epochs": {
+    "REGENT1_EPOCH.title": [
+      "异常观测点",
+      "异常行星"
+    ],
+    "REGENT1_EPOCH.description": [
+      "银白龙姬倚在观星殿的星盘旁，指尖轻滑过无数平庸的星域档案。\n“缺乏变量，亦无美学可言……就没有一处值得亲自观测的[b]异常星域[/b]吗？”\n\n就在 [purple]Astra[/purple] 垂眸合上星图的瞬间，全息天体仪骤然鸣响——\n[jitter][gold]*嘀 嘀 嘀*[/gold][/jitter]\n\n一座违背所有星轨法则的[gold]高塔[/gold]，在观测屏中央亮起了微光。",
+      "殿下甚至不再用心去看当前星图中的那些行星档案，只是一味地将它们划掉。“我[b]强烈要求[/b]能去造访一个更加刺激的行星！”\n[orange]储君[/orange]双拳狠狠砸在了太空控制台上——\n[jitter][red]*嘀 嘀 嘀*[/red][/jitter]\n[jitter]检测到异常行星！[/jitter]"
+    ],
+    "REGENT1_EPOCH.unlock": [
+      "[purple]Astra（星穹龙姬）[/purple]降临高塔！星轨已然校准……\n“开始观测。”",
+      "[orange]储君[/orange]来到了高塔！殿下可以开始爬塔了……\n“前进！”"
+    ],
+    "REGENT1_EPOCH.unlockText": [
+      "解锁[purple]Astra（星穹龙姬）[/purple]成为一名可玩角色。",
+      "解锁[orange]储君[/orange]成为一名可玩角色。"
+    ],
+    "REGENT2_EPOCH.title": [
+      "星穹降临",
+      "我已到来"
+    ],
+    "REGENT2_EPOCH.description": [
+      "[jitter]*轰鸣与星晶碎裂之声——*[/jitter]\n\n环绕星舰的璀璨行星光环在大气层中化作漫天银白星雨，彻底断绝了返航的可能。\n\n[purple]Astra[/purple] 展开白龙之翼，轻盈落于塔下残垣之上，淡紫眼眸泛起一丝难得的兴味。\n“降落误差偏大……不过无妨。终于，我已到来。”",
+      "[jitter]*轰隆——*[/jitter]\n\n华丽的爆炸宣告了[orange]储君[/orange]的到来。殿下的宇宙飞船撞成了碎片，已经不可能修好了。\n\n“终于，我已到来！”"
+    ],
+    "REGENT2_EPOCH.unlockInfo": [
+      "以[purple]Astra[/purple]通关[blue]第一[/blue][gold]阶段[/gold]{IsRevealed:|来揭示这个历史节点}。",
+      "以[orange]储君[/orange]通关[blue]第一[/blue][gold]阶段[/gold]{IsRevealed:|来揭示这个历史节点}。"
+    ],
+    "REGENT3_EPOCH.title": [
+      "群星之裁",
+      "我们需要一个英雄！"
+    ],
+    "REGENT3_EPOCH.description": [
+      "自高塔大门洞开之日起，畸变与阴影便如潮水般涌出……\n\n无数勇者与探险者踏入其中，却鲜少有人能留下完整的观测记录。\n\n立于月色回廊之上的 [purple]Astra[/purple] 微微蹙眉，抬手召出一列澄澈冰冷的[gold]星轨圣剑[/gold]。\n“既然失序蔓延至此——便由我来重新书写此地的法则。”",
+      "自从大门开启，致命的怪物们就开始从[gold]高塔[/gold]中不断加速涌出……\n\n许多英勇的战士、探险者和雇佣兵们被派进高塔，却鲜少有人有所进展。\n能活着回来的人只会更少。\n\n[orange]储君[/orange]得知了这一现状，立即决定自己就应该成为先子星最需要的英雄！\n“我进塔！！”"
+    ],
+    "REGENT3_EPOCH.unlockInfo": [
+      "以[purple]Astra[/purple]通关[blue]第二[/blue][gold]阶段[/gold]{IsRevealed:|来揭示这个历史节点}。",
+      "以[orange]储君[/orange]通关[blue]第二[/blue][gold]阶段[/gold]{IsRevealed:|来揭示这个历史节点}。"
+    ],
+    "REGENT4_EPOCH.title": [
+      "终极星图",
+      "大战略"
+    ],
+    "REGENT4_EPOCH.description": [
+      "“失算……？在[gold]星穹龙姬[/gold]的推演里，从来不存在‘失算’二字。塔顶那位[red]反常的观测对象[/red]，必须由我亲手拆解！”\n\n[purple]Astra[/purple] 俯身于金光流转的星象棋盘前，嘴角扬起一抹优雅而笃定的弧度。\n一套堪称[blue]神圣级别的最优路径[/blue]，已在她眸中推演完毕。",
+      "“败北！？我！！？[gold]星国储君[/gold]的词典中没有败北！塔顶的那个[red]奇怪男人[/red]必须由我、也只能由我来打败！”\n\n[orange]储君[/orange]想出了一个能让自己变得更强的[blue]王室级别的天才计划[/blue]。为了让这份睿智的话语能够永远流传下去，他把那句话刻在了附近的一块石头上：\n\n[b]再  努  力  一  点[/b]"
+    ],
+    "REGENT4_EPOCH.unlock": [
+      "[purple]Astra[/purple]的星轨推演更进一步！\n殿下现在可以在开始游戏时选择[red]进阶难度[/red]。",
+      "[orange]储君[/orange]必须继续前进！\n殿下现在可以在开始游戏时选择[red]进阶难度[/red]。"
+    ],
+    "REGENT4_EPOCH.unlockInfo": [
+      "以[purple]Astra[/purple]通关[blue]第三[/blue][gold]阶段[/gold]{IsRevealed:|来揭示这个历史节点}。",
+      "以[orange]储君[/orange]通关[blue]第三[/blue][gold]阶段[/gold]{IsRevealed:|来揭示这个历史节点}。"
+    ],
+    "REGENT4_EPOCH.unlockText": [
+      "为[purple]Astra[/purple]解锁[red]进阶难度[/red]。同时解锁[gold]{Potion1}[/gold]、[gold]{Potion2}[/gold]和[gold]{Potion3}[/gold]。",
+      "为[orange]储君[/orange]解锁[red]进阶难度[/red]。同时解锁[gold]{Potion1}[/gold]、[gold]{Potion2}[/gold]和[gold]{Potion3}[/gold]。"
+    ],
+    "REGENT5_EPOCH.title": [
+      "子星与棋局",
+      "朋友"
+    ],
+    "REGENT5_EPOCH.description": [
+      "殿下偶尔也会觉得高塔太过冷清，于是用余留的星尘亲手捏造了几枚自主运行的星灵。\n\n它们勤恳、忠诚，也算听从指令；但令人头疼的是——它们的棋艺烂得离谱，还总喜欢在推演盘边打翻棋子。\n于是它们很快从“对弈伙伴”被降格为了“常驻仆从阵列”。\n[sine]“……算了，至少跑腿还算利落。”[/sine]",
+      "殿下决定自己需要一些朋友，所以就亲手做了一些。\n\n它们相当结实，也还算能够听话执行命令，但同时它们下棋很烂、还喜欢听流行音乐。于是它们很快就从“朋友”被贬职到了“仆从”。\n[sine]唉...[/sine]"
+    ],
+    "REGENT5_EPOCH.unlockInfo": [
+      "{IsRevealed:已经|}以[purple]Astra[/purple]击杀[blue]15[/blue]个[purple]精英[/purple]{IsRevealed:|来揭示这个历史节点}。",
+      "{IsRevealed:已经|}以[orange]储君[/orange]击杀[blue]15[/blue]个[purple]精英[/purple]{IsRevealed:|来揭示这个历史节点}。"
+    ],
+    "REGENT6_EPOCH.title": [
+      "星穹王座的倦意",
+      "不满"
+    ],
+    "REGENT6_EPOCH.description": [
+      "在遥远的银白星殿里，一切皆井然有序：星环恒常旋转、星海寂静无垠、永生不老且毫无瑕疵。\n\n“殿下，此处的星轨已经完美收敛，您为何还要远行？”星殿的守望者轻声询问。\n\n倚在新月王座上的 [purple]Astra[/purple] 望向深空尽头，淡淡开口：\n“正因为一切都已被预测完毕——我才需要一座[gold]高塔[/gold]，来证明宇宙尚有未知。”",
+      "储君在自己故乡的星球上，宣称自己是太阳的继承者，并且认定其他行星一定需要知道这个重大消息！\n\n“您这是想要做什么呀，储君？我们这里有自己需要的一切啊！我们不用吃喝、拥有和平、永生不死、而且还很有时尚品味！”一个[orange]星国[/orange]同胞试图说服他。\n\n[jitter]“你太[b]无聊[/b]了！”[/jitter]"
+    ],
+    "REGENT6_EPOCH.unlockInfo": [
+      "{IsRevealed:已经|}以[purple]Astra[/purple]击杀[blue]15[/blue]个[red]Boss[/red]{IsRevealed:|来揭示这个历史节点}。",
+      "{IsRevealed:已经|}以[orange]储君[/orange]击杀[blue]15[/blue]个[red]Boss[/red]{IsRevealed:|来揭示这个历史节点}。"
+    ],
+    "REGENT7_EPOCH.title": [
+      "龙与王的共鸣",
+      "小小的王"
+    ],
+    "REGENT7_EPOCH.description": [
+      "[b]“银白之龙，你身上流转着与我同样凛然的王者星辉！”[/b]\n[gold]坦克斯[/gold]瞬间被 [purple]Astra[/purple] 周身展开的璀璨行星光环所折服。\n\n[b]“踏平高塔！令群星臣服！！”[/b]金鬃嵌合兽振声咆哮。\n[purple]Astra[/purple] 优雅颔首，指尖轻点悬浮的星环：“礼节尚可。那便随我一同见证终局吧。”",
+      "[b]“小小的王，你和我一样，散发出强大的气息！”[/b]\n[gold]坦克斯[/gold]立即被[orange]储君[/orange]王者般的自信所吸引。\n\n[b]“征服高塔！碾碎所有人！！”[/b]嵌合兽咆哮着，将一根[sine]奇怪的权杖[/sine]向他扔去。\n\n[b]“这可以让你公平地战斗！”[/b]"
+    ],
+    "REGENT7_EPOCH.unlockInfo": [
+      "以[purple]Astra[/purple]通关[red]进阶[/red][blue]1[/blue]{IsRevealed:|来揭示这个历史节点}。",
+      "以[orange]储君[/orange]通关[red]进阶[/red][blue]1[/blue]{IsRevealed:|来揭示这个历史节点}。"
+    ]
+  }
+}

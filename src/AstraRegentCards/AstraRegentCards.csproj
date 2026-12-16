@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <DefineConstants>$(DefineConstants);ASTRA_CARDS_STANDALONE</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../Shared/AstraCardPortraitPatch.cs" />
+    <Compile Include="../Shared/CardArtStyles.cs" />
+    <Compile Include="../Shared/AstraCardStylePicker.cs" />
+  </ItemGroup>
+</Project>

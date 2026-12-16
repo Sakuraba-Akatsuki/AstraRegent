@@ -1,0 +1,46 @@
+﻿Astra 星穹龙姬  |  0.3.5  |  制作与致谢 / Credits
+============================================================
+
+致谢与授权
+
+- 角色原案　ASTRA 娘与其余 AI 娘的原案来自 ZipZipPipe（B 站）。
+- 大肥鱼（DeepSeek 娘）　角色设定基于上善无形（B 站）原创的鲸鱼娘。
+- 平涂画风参考　魔芋板栗的二创 MV（B 站 BV1DJnZ6TEmE  https://www.bilibili.com/video/BV1DJnZ6TEmE/）。
+- 创意启发　感谢米浴在 Steam 创意工坊发布的《Claude大小姐（愚者全替换皮肤） Claude the Saintess - Fool skin  https://steamcommunity.com/sharedfiles/filedetails/?id=3841341540》为本模组带来灵感。
+- 音效采样　《君王之剑》和《传承之锤》混入 Kenney 的 Impact Sounds  https://kenney.nl/assets/impact-sounds 和 RPG Audio  https://kenney.nl/assets/rpg-audio 采样。七段样本经剪辑、变调和混音，原始素材采用 CC0 1.0  https://creativecommons.org/publicdomain/zero/1.0/ 许可。
+
+以上作者均未参与本模组制作，在此列名是为了注明出处。角色原作者允许非商业再创作，并要求署名。
+
+DeepSeek 娘的角色设定采用 CC BY-NC-SA 4.0 许可。本模组的卡面与角色特写同样按 CC BY-NC-SA 4.0（署名—非商业性使用—相同方式共享）  https://creativecommons.org/licenses/by-nc-sa/4.0/deed.zh-hans 共享。
+
+制作分工与特别致谢
+
+发布者樱庭晓负责创意、最终拍板与实机测试。立绘由 AI 绘图工具生成，经我们挑选、修整与合成。
+
+0.3.5 收录「星穹一瞬」与「星穹绘卷·高清」两套插画，每套 95 幅。新增插画由 AI 绘图工具生成，再按牌意挑选、分图和调整构图。无色牌使用游戏原插画，仅替换卡框。
+
+特别感谢两位 AI 搭档 GPT-6.3 Astra 和 Gemini 4 Carbon 共同完成本模组的编程、动画、特效与打包。
+
+本模组为非官方、非商业同人作品。
+
+Credits and licensing
+
+- Character concepts — ZipZipPipe on Bilibili created the original designs for ASTRA and the other AI girls.
+- 大肥鱼 (DeepSeek) — Her design is based on the original whale girl created by 上善无形 on Bilibili.
+- Flat-color art style — Inspired by a fan-made music video by 魔芋板栗 on Bilibili (BV1DJnZ6TEmE)  https://www.bilibili.com/video/BV1DJnZ6TEmE/.
+- Creative inspiration — Special thanks to 米浴, whose Steam Workshop mod Claude the Saintess - Fool skin  https://steamcommunity.com/sharedfiles/filedetails/?id=3841341540 inspired this project.
+- Audio samples — Sovereign Blade and Heirloom Hammer use seven edited, pitch-shifted samples from Kenney’s Impact Sounds  https://kenney.nl/assets/impact-sounds and RPG Audio  https://kenney.nl/assets/rpg-audio, released under CC0 1.0  https://creativecommons.org/publicdomain/zero/1.0/.
+
+The creators listed above had no role in making this mod. We credit them here to acknowledge the sources of our work. The original character designers permit noncommercial adaptations with attribution.
+
+The DeepSeek character design is licensed under CC BY-NC-SA 4.0. We share this mod’s card illustrations and character cut-ins under the same CC BY-NC-SA 4.0 license (Attribution-NonCommercial-ShareAlike)  https://creativecommons.org/licenses/by-nc-sa/4.0/.
+
+Production and special thanks
+
+樱庭晓, the publisher, developed the concept, made the final creative decisions and tested the mod in-game. We selected, retouched and composited character illustrations generated with AI art tools.
+
+Version 0.3.5 includes 95 illustrations each for Stellar Moment and Star Scroll HD. We used AI art tools to generate new illustrations, then selected, cropped and composed them for each card. Colorless cards retain their original game art and receive new frames.
+
+Special thanks to our AI collaborators, GPT-6.3 Astra and Gemini 4 Carbon, for working together on this mod’s code, animation, visual effects and packaging.
+
+This is an unofficial, noncommercial fan project.

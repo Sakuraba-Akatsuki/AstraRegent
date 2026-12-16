@@ -1,0 +1,13 @@
+{
+  "id": "AstraRegentIcons",
+  "name": "Astra星穹龙姬 · 图标与时间线插画",
+  "author": "樱庭晓",
+  "pck_name": "AstraRegentIcons",
+  "description": "包含储君全部 10 件专属遗物平涂图标（85×85 顶部栏/收藏图集 + 白描边 + 256×256 详情大图）、卡牌与文本能量图标、以及 7 张 Astra 时间线（Epoch）平涂剧情插画与缩略图。可独立启用。角色头像由皮肤主包控制。",
+  "version": "0.3.5",
+  "min_game_version": "0.114.0",
+  "has_pck": true,
+  "has_dll": true,
+  "dependencies": [],
+  "affects_gameplay": false
+}

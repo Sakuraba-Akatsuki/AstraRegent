@@ -1,0 +1,18 @@
+{
+  "REGENT.title": "Astra（星穹龙姬）",
+  "REGENT.shortTitle": "Astra",
+  "REGENT.titleObject": "Astra",
+  "REGENT.description": "自群星轨道彼端降临的白龙星姬，以精密星图俯瞰万象。\n[yellow]Astra[/yellow]掌御群星与圣剑之力，至于琐碎之事——自然交由她的星灵阵列代劳。",
+  "REGENT.cardsModifierTitle": "Astra 卡牌",
+  "REGENT.cardsModifierDescription": "Astra 的卡牌现在会出现在奖励和商店中。",
+  "REGENT.aromaPrinciple": "[sine][purple]雪松、冷冽星尘与月华的气息……[/purple][/sine]",
+  "REGENT.banter.alive.endTurnPing": "星轨不等人，请继续。",
+  "REGENT.banter.dead.endTurnPing": "……星环静默。",
+  "REGENT.bestiaryQuote": "这份异常样本，尚未收录进我的星图。",
+  "REGENT.eventDeathPrevention": "星轨尚未收束，我绝无理由止步于此。",
+  "REGENT.goldMonologue": "[sine]这些碎金……倒勉强够重铸几枚星灵核心。[/sine]",
+  "REGENT.possessiveAdjective": "殿下的",
+  "REGENT.pronounObject": "殿下",
+  "REGENT.pronounPossessive": "殿下的",
+  "REGENT.pronounSubject": "殿下"
+}

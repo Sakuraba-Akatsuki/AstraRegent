@@ -1,0 +1,55 @@
+﻿Astra 星穹龙姬 0.3.5｜星穹一瞬，给喜欢清爽卡面的你
+
+有朋友反馈，「星穹绘卷」的卡面太花了。这次专门为你们做了「星穹一瞬」。画面少铺一些背景细节，把人物、动作和法术放在更显眼的位置。比如《黑洞》，一圈亮光勾出黑洞的轮廓，缩到手牌里也好认。
+
+喜欢绘卷的朋友也可以继续用。我们保留了这套画风，还把它升级成了「星穹绘卷·高清」。
+
+【新增】
+• 「星穹一瞬」成为默认卡面，覆盖 91 张储君牌、《君王之剑》和 3 张仆从牌，共 95 张。高清绘卷同样覆盖这 95 张。
+• 储君牌换上六档稀有度卡框，基础深色、普通米白、罕见蓝月、稀有金龙、先古紫晶、衍生青绿。66 张无色牌另配银白框，保留游戏原插画。
+• 更新战斗顶栏、能量盘、抽弃牌堆、结束回合按钮、血条、格挡和状态图标。原有五种表情新增彗尾星云和旋涡星系两种外框，每次触发随机出现一种。
+
+【修复】
+• 《王者之拳》的狮子座不再随震屏左右翻转。天马、猎户座也改为起手时确定朝向。
+• 修复表情刚出现就开始淡出，以及多人同时触发时遮住队友的问题。
+• 修正多名储君同场时辉星回收和铸剑特效的归属。《指导》现在等队友选完牌、卡牌实际入手后再给收牌提示。
+
+【优化】
+• 联机只自动弹出自己的表情，悬停仍可查看队友。降低队友音效和全屏特效强度，多人施放的《黑洞》分开显示。
+• 调整手牌大小、费用位置和中英文说明排版，无色牌中文短句尽量整句显示。
+• 精简贴图。四个模块的运行文件从 0.3.0 的 432.7 MB 降到 307.5 MB，减少约 29%。
+
+【切换与升级】
+• 想换插画，右键手里的《防御》，点详情顶部“整套卡面”旁的小箭头。三档依次是星穹一瞬、星穹绘卷·高清、储君原版，重启后保留。
+• 从 0.3.0 升级时，原先用星穹绘卷的玩家会进入星穹一瞬。复古像素本版下架，原先选它的玩家会进入高清绘卷。储君原版选择不变。
+• 想换卡框，开启主包「界面图标」，「储君卡框配色」选「星夜靛蓝」显示新框，另两档保留原框型。卡框和插画可以分别选。
+
+四个模块均为 0.3.5，无需前置，玩法与数值不变。已在本机测试二至四人联机。使用过手装包或试用包的朋友，请先退出游戏，把同名旧目录移出 mods 备份，每个模块只启用一个来源。
+
+Astra 0.3.5 | Stellar Moment
+
+Some of you found Star Scroll too busy, especially in a full hand. We made Stellar Moment for you. Simpler backgrounds give each character, action or spell more room. On Black Hole, for example, a bright ring makes the silhouette easy to spot even at hand size.
+
+Prefer the detailed look? Star Scroll is still here in HD.
+
+WHAT’S NEW
+• Stellar Moment is the new default. Both it and Star Scroll HD cover 91 Regent cards, Sovereign Blade and the three Minion cards, for 95 illustrations per set.
+• Six frame styles distinguish Regent card rarities. All 66 Colorless cards have silver frames and retain their original illustrations.
+• Updated the top bar, energy orb, draw and discard piles, End Turn button, health bars, Block and status icons. Each of the five portrait expressions now appears in one of two randomly selected nebula frames.
+
+FIXES
+• The lion in Kingly Punch no longer flips back and forth during screen shake. Pegasus and Orion also keep their initial facing.
+• Portraits now hold before fading out. Simultaneous reactions no longer cover teammates.
+• Star and Forge effects follow the correct Regent in co-op. Tutor now signals when the chosen card actually reaches your teammate’s hand.
+
+IMPROVEMENTS
+• Only your own portrait appears automatically. Hover over teammates to see theirs. Teammate sounds and full-screen effects are subtler, and each player’s Black Hole has a separate position.
+• Adjusted hand layout, cost placement and Chinese and English text fitting.
+• Texture compression reduced the four modules from 432.7 MB in 0.3.0 to 307.5 MB, about 29% smaller.
+
+SWITCHING AND UPGRADING
+• Right-click Defend and use the small arrows at the top to choose Stellar Moment, Star Scroll HD or Original. Your choice is saved.
+• Previous Star Scroll users start on Stellar Moment. Retro Pixel has been retired. Its setting now selects Star Scroll HD. Original stays selected.
+• Frame settings are separate. Enable UI icons in the main skin and select the first Regent frame style for the new frames. The other two settings keep the original shape.
+
+All four modules are version 0.3.5. No dependencies or gameplay changes. Tested with two to four players on one PC. If you used a manual or test build, close the game and back up the old folders outside mods. Enable only one copy of each module.

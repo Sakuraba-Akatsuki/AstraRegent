@@ -1,0 +1,13 @@
+{
+  "id": "AstraRegent",
+  "name": "Astra星穹龙姬（储君皮肤）",
+  "author": "樱庭晓",
+  "pck_name": "AstraRegent",
+  "description": "无需前置，启用后直接替换储君的选角立绘、头像、战斗、圣剑、商店及篝火外观。卡面、遗物图标与剧情可分别启停。设置使用 astra_regent_settings.json，可选用 BaseLib 或 RitsuLib 菜单。仅改变外观。Standalone Regent skin. No required mods. Enable only one complete Regent skin at a time.",
+  "version": "0.3.5",
+  "min_game_version": "0.114.0",
+  "has_pck": true,
+  "has_dll": true,
+  "dependencies": [],
+  "affects_gameplay": false
+}

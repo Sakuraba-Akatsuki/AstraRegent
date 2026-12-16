@@ -1,0 +1,13 @@
+{
+  "id": "AstraRegentCards",
+  "name": "Astra星穹龙姬 · 卡面",
+  "author": "樱庭晓",
+  "pck_name": "AstraRegentCards",
+  "description": "默认星穹一瞬。打开卡牌详情，点击顶部箭头切换星穹一瞬、星穹绘卷·高清和储君原版。两套插画各覆盖 95 张牌，可单独启用。\n\nUse the arrows in the card detail view to choose Stellar Moment (default), Star Scroll HD or Original. Both sets cover 95 cards. Works independently.",
+  "version": "0.3.5",
+  "min_game_version": "0.114.0",
+  "has_pck": true,
+  "has_dll": true,
+  "dependencies": [],
+  "affects_gameplay": false
+}
