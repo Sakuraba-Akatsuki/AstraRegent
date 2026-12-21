@@ -9,6 +9,7 @@ namespace AstraRegent.BaseLibBridge;
 public static class AstraBaseLibConfig
 {
     public enum FxTierEnum { Soft = 0, Standard = 1, Radiant = 2 }
+    public enum ModelChoice { WorkshopClassic = 0, MoonThrone = 1 }
     public enum CardFrameEnum { StarryIndigo = 0, MoonlitSilver = 1, VanillaOrange = 2 }
 
     private static AstraSettingsData Values => AstraSettings.Current;
@@ -23,6 +24,12 @@ public static class AstraBaseLibConfig
     {
         get => Values.EnableCombatModel;
         set { Values.EnableCombatModel = value; ValueChanged(); }
+    }
+
+    public static ModelChoice CombatModelStyle
+    {
+        get => (ModelChoice)Values.CombatModelStyle;
+        set { Values.CombatModelStyle = (int)value; ValueChanged(); }
     }
 
     public static bool EnableSovereignBlade

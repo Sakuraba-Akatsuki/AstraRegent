@@ -28,6 +28,8 @@ var _original_spine_color: Color
 var _saved_particles: Dictionary = {}
 
 var _astra_root: Node2D = null
+var _host: Node2D
+var _sword: Sprite2D
 
 func _ready() -> void:
 	call_deferred("_sync")
@@ -45,6 +47,21 @@ func _process(delta: float) -> void:
 	if _poll >= 0.15:
 		_poll = 0.0
 		_sync()
+		if is_instance_valid(_sword) and not is_instance_valid(_host):
+			for node in get_tree().get_nodes_in_group(&"astra_cp_hosts"):
+				if node is Node2D and node.get_viewport()==get_viewport() and node.get_meta("astra_seat","")==_sword.get_meta("astra_seat",""):
+					_host=node
+					break
+	if not is_instance_valid(_sword) or not is_instance_valid(_astra_root) or not _astra_root.visible:return
+	var opacity := 1.
+	if is_instance_valid(_host) and _host.is_inside_tree() and _host.get_meta("astra_cp_crowned",false) and not _host.get_meta("astra_cp_acting",false):
+		var local := _host.get_global_transform_with_canvas().affine_inverse()*_sword.get_global_transform_with_canvas()
+		var margin := absf(local.y.x)*_sword.texture.get_height()*.38
+		var dx := absf(local.origin.x)-margin
+		var y := local.origin.y
+		var crossing := (1.-smoothstep(61.,136.,dx))*smoothstep(-566.,-497.,y)*(1.-smoothstep(-86.,-31.,y))
+		opacity=1.-.76*crossing
+	_astra_root.modulate.a=move_toward(_astra_root.modulate.a,opacity,delta*7.1)
 
 func _get_scale_container() -> Node2D:
 	var root_node := get_parent()
@@ -119,6 +136,7 @@ func _ensure_astra_visuals(sc: Node2D) -> void:
 		sword.scale = Vector2(1.58, 1.58)
 		sword.set_meta("astra_seat", get_parent().get_meta("astra_seat", ""))
 		sword.add_to_group(&"astra_party_blades")
+		_sword=sword
 		_astra_root.add_child(sword)
 
 func _style_action_particles(root_node: Node, enabled: bool) -> void:

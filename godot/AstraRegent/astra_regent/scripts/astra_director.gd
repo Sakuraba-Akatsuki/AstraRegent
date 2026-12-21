@@ -26,6 +26,8 @@ var _dust_sound := -1
 var _dust_count := 0
 var _orbit_frame := -1
 const MINION_FX := preload("res://astra_regent/scripts/astra_minion.gd")
+const MOON_PATH := "res://astra_regent/scripts/astra_moon.gd"
+var _moon: Node2D
 const REPERTOIRE := preload("res://astra_regent/scripts/astra_repertoire.gd")
 var _rp_serial := 0
 var _rp_clock := 0.
@@ -468,6 +470,8 @@ func _load_tex(path: String) -> Texture2D:
 func _setup_layers() -> void:
 	_fx_layer = Node2D.new()
 	_fx_layer.name = "AstraFxLayer"
+	_fx_layer.add_to_group(&"astra_cp_hosts")
+	_fx_layer.set_meta("astra_cp_party",_party_size)
 	_fx_layer.set_meta("astra_seat", _party_seat)
 	_fx_layer.set_meta("astra_remote", _party_remote)
 	_fx_layer.set_meta("astra_lane", _party_lane)
@@ -634,6 +638,7 @@ func _clear_overlay_tracks() -> void:
 		st.clear_track(2)
 
 func _exit_tree() -> void:
+	if is_instance_valid(_moon):_moon.call("cancel")
 	_rp_clear()
 	_clear_stellar()
 	_rp_casts.clear()
@@ -651,6 +656,7 @@ func _exit_tree() -> void:
 	_end_hitstop()
 
 func _reset_combat_juice() -> void:
+	if is_instance_valid(_moon):_moon.call("cancel")
 	_clear_action_lock()
 	_rp_casts.clear()
 	_stellar_casts.clear()
@@ -789,6 +795,7 @@ func _v5_pose_time() -> float:
 
 func _process(delta: float) -> void:
 	_v5_clock += delta
+	_moon_step(delta)
 	_tick_cutin(delta)
 	if _hitstop_state != null:
 		_hitstop_timer -= delta
@@ -833,6 +840,9 @@ func _poll_card_interaction() -> void:
 
 	if found_id!=_hovered_card_id and REPERTOIRE.NOVA.CUES.has(found_id) and bool(_get_setting("enable_card_vfx",true)) and not bool(_get_setting("regentfx_compat",false)):
 		REPERTOIRE.FIELD.warm(REPERTOIRE.NOVA.CUES[found_id].art)
+	if found_id=="" and _hovered_card_id=="devastate" and _aimed_card_id=="" and _in_card_play.is_valid() and bool(_in_card_play.call()):
+		_aimed_card_id=_hovered_card_id
+		_aimed_card_type=_hovered_card_type
 	_hovered_card_id = found_id
 	_hovered_card_type = found_type
 	if found_id != "":
@@ -1222,6 +1232,7 @@ func _tick_combat_juice(delta: float) -> void:
 		if pulse_a > 0.008 and bool(_get_setting("enable_card_vfx", true)):
 			_aura_glow.visible = true
 			_aura_glow.position = _visuals.position + Vector2(_proc_throne_x * 0.5, -162.0)
+			if is_instance_valid(_moon) and _moon.visible:_aura_glow.position=_moon.call("aura_center")
 			var breathe := 1.0 + 0.05 * sin(Time.get_ticks_msec() * 0.0045) + _rim_flash * 0.22
 			_aura_glow.scale = Vector2(1.42 * breathe, 1.72 * breathe)
 			var c := _aura_col.lerp(_rim_col, clampf(_rim_flash, 0.0, 1.0))
@@ -1248,6 +1259,12 @@ func _tick_combat_juice(delta: float) -> void:
 			var sq := 0.25
 			var h_alpha := smoothstep(0.0, 0.14, u) * (1.0 - smoothstep(0.58, 1.0, u))
 			var gain := 0.55 if _fx_tier() == 0 else (1.28 if _fx_tier() == 2 else 0.96)
+			if is_instance_valid(_moon) and _moon.visible:
+				var frame:Vector4=_moon.call("ring_frame")
+				hc=Vector2(frame.x,frame.y)
+				w=lerpf(351.,487.,e)*frame.z
+				sq=.121
+				h_alpha*=frame.w
 			for part in [_combat_halo_front, _combat_halo_back]:
 				part.size = Vector2(w, w * sq * 1.1)
 				part.position = hc - part.size * 0.5
@@ -1308,6 +1325,7 @@ func _on_spine_anim_started(_sprite, _state, track_entry) -> void:
 		if _ambient_particles != null:
 			_ambient_particles.emitting = bool(_get_setting("enable_card_vfx", true))
 	if lower == "hurt" or lower == "hit":
+		if is_instance_valid(_moon) and _moon.visible:_moon.call("receive_hit")
 		_clear_action_lock()
 		_clear_overlay_tracks()
 		_end_hitstop()
@@ -1497,6 +1515,10 @@ func _poll_signature_state() -> void:
 	if not _read_void_stars.is_valid():
 		return
 	var state: Vector2i = _read_void_stars.call()
+	if is_instance_valid(_fx_layer):
+		var crowned := enabled and not sharing and state.y>0
+		if crowned!=bool(_fx_layer.get_meta("astra_cp_crowned",false)):_fx_layer.set_meta("astra_cp_crowned",crowned)
+		_fx_layer.set_meta("astra_cp_acting",_locked_anim!="" and _v5_clock<_action_lock_until)
 	if state != _void_state:
 		if _cast_audible and state.y > 0 and state.y == _void_state.y and state.x < _void_state.x:
 			_cue("void_spend", 0.0)
@@ -1507,6 +1529,7 @@ func _poll_signature_state() -> void:
 		_signature.call("set_void", state.y > 0, state.x, state.y, _fx_tier())
 
 func _on_astra_cast_finished(card_id: String, minion_key: int = 0) -> void:
+	if is_instance_valid(_moon):_moon.call("finish",card_id,minion_key)
 	if _rp_casts.has(minion_key) and _rp_casts[minion_key].id==card_id:
 		_rp_finish(card_id,minion_key)
 		return
@@ -1530,6 +1553,9 @@ func _on_astra_cast_finished(card_id: String, minion_key: int = 0) -> void:
 	if MINIONS.has(card_id):
 		_minion_casts.erase(minion_key)
 		return
+	if card_id=="seven_stars" and is_instance_valid(_signature):
+		var constellation:=_signature.get_node_or_null("AstraNorth")
+		if is_instance_valid(constellation):constellation.call("finish_cast")
 	if card_id == "seven_stars" and is_instance_valid(_sfx):
 		_sfx.call("end_wind")
 	if is_instance_valid(_sky):
@@ -1636,6 +1662,9 @@ func _play_cosmic(card_id: String, star_x: int, now: float, compact: bool) -> vo
 		_cosmos.call("begin_cast",card_id,_fx_tier(),compact,star_x if scatter else -1)
 
 func _on_orbit_refund(amount: int) -> void:
+	_on_orbit_credit_at(amount,0)
+
+func _on_orbit_credit_at(amount: int,instance: int) -> void:
 	if amount<=0 or not is_inside_tree() or _dying or _showing_finisher():
 		return
 	if _trace:
@@ -1646,7 +1675,7 @@ func _on_orbit_refund(amount: int) -> void:
 		_orbit_frame = frame
 		_play_cue("orbit_charge",2.5)
 	if _sync_cosmos(bool(_get_setting("enable_card_vfx",true)),bool(_get_setting("regentfx_compat",false)),true):
-		_cosmos.call("orbit_refund",amount)
+		_cosmos.call("orbit_refund",amount,instance)
 		_pulse_rim_light(COL_GOLD,.32)
 
 func _cosmic_hit(card_id: String, at: Vector2, step: int, primary: bool) -> void:
@@ -1829,7 +1858,10 @@ func _rp_badge_tick(enabled: bool, sharing: bool) -> void:
 			icon.call("setup",id,Vector2.ZERO,0,false,null)
 			icon.call("set_persistent",true)
 			_rp_badges[id]=icon
-		_rp_badges[id].position=Vector2(-129.-40.*floorf(slot/6.),-307.+40.*(slot%6))
+		var crowded := bool(_fx_layer.get_meta("astra_cp_crowned",false))
+		var pad := .864 if crowded else 1.
+		_rp_badges[id].scale=Vector2.ONE*pad
+		_rp_badges[id].position=Vector2(-129.-40.*floorf(slot/6.)-(19. if crowded else .0),(-277. if crowded else -307.)+40.*pad*(slot%6))
 		slot+=1
 
 func _rp_start(id: String, key: int, aim: Vector2, level: int, shared: bool, now: float, attack: bool, profile: Dictionary) -> void:
@@ -1906,6 +1938,7 @@ func _rp_confirm(id: String, key: int, event: String, amount: int) -> void:
 		return
 	if _trace:
 		print("ASTRA_RP confirm ",id," ",event," amount=",amount," key=",key)
+	if id=="know_thy_place" and event=="power" and is_instance_valid(_moon):_moon.call("bind_claws",key)
 	var enabled := bool(_get_setting("enable_card_vfx",true))
 	var shared := bool(_get_setting("regentfx_compat",false))
 	if not cast.is_empty() and not cast.confirmed and not cast.attack:
@@ -2175,6 +2208,7 @@ func _on_card_played_ex(card_id: String, is_attack: bool, target_offset: Vector2
 	var is_sig := SIGNATURE_CARDS.has(card_id)
 	_clear_action_lock()
 	_instant = instant
+	if is_instance_valid(_moon) and _moon_requested():_moon.call("begin",card_id,strength,minion_key,instant)
 	# Some plays finish long after damage. Re-enabling sound mid-play must
 	# never produce an orphan tail for a strike made while muted.
 	_cast_audible = not instant and bool(_get_setting("enable_sfx", true))
@@ -2353,6 +2387,7 @@ func _play_attack_origin_vfx(attack_cat: String) -> void:
 func _on_attack_hit(card_id: String, hit_pos: Vector2, receiver_key: int, step: int = 1, primary: bool = true, strength: int = 0, instant: bool = false, foot: Vector2 = Vector2.ZERO, minion_key: int = 0) -> void:
 	if not is_inside_tree() or _dying or _showing_finisher() or instant:
 		return
+	if is_instance_valid(_moon):_moon.call("impact",card_id,minion_key,primary)
 	if not REPERTOIRE.profile(card_id).is_empty():
 		_rp_hit(card_id,minion_key,hit_pos,foot,receiver_key,step,primary,strength)
 		return
@@ -3533,3 +3568,43 @@ func _hd_end() -> void:
 		_visuals.call("set_normal_material",_hd_original)
 	_hd_original=null
 
+
+func _cp_shot_ready(key: int,id: String) -> bool:
+	var cast: Dictionary=_rp_casts.get(key,{})
+	if cast.is_empty() or cast.id!=id or _dying or _instant or _showing_finisher():return false
+	var fx: Node=cast.fx
+	var expected := {"bombardment":"c2_artillery","crush_under":"c2_impact","guiding_star":"cp_course"}
+	return is_instance_valid(fx) and fx.is_inside_tree() and not fx.is_queued_for_deletion() and not fx.get("_compact") and expected.has(id) and REPERTOIRE.NOVA.CASTS.get(id,{}).get("group","")==expected[id]
+
+# The original Spine node remains the sole owner's battle animation source.
+# Only load the portrait atlas when this client opts into the second look.
+var _moon_failed:=false
+func _moon_requested()->bool:
+	return _model_applied and not _dying and not _showing_finisher() and bool(_get_setting("enable_combat_model",true)) and int(_get_setting("combat_model_style",0))==1
+
+func _moon_step(delta:float)->void:
+	if not _moon_requested():
+		if is_instance_valid(_moon) and (_moon.visible or _moon.get("hidden_source") or _moon.get("action")!=""):
+			_moon.call("cancel")
+		return
+	if not is_instance_valid(_moon):
+		if _moon_failed or not is_instance_valid(_fx_layer) or not _fx_layer.is_inside_tree():return
+		var rig:=load(MOON_PATH) as Script
+		if rig==null or not rig.can_instantiate():
+			_moon_failed=true
+			push_error("Astra: moon model unavailable, using Workshop model")
+			return
+		_moon=rig.new() as Node2D
+		_moon.name="AstraMoonlight"
+		_fx_layer.add_child(_moon)
+		_fx_layer.move_child(_moon,0)
+		_moon.call("bind",_visuals,_trace,_party_size>1)
+	if not _moon.is_inside_tree():return
+	_moon.call("observe_aim",_aimed_card_id if not _party_remote else "",delta)
+	_moon.call("aim_decree",_aimed_card_id=="devastate" and not _party_remote,delta,_hovered_card_id=="devastate" and not _party_remote)
+	_moon.call("tick",delta,true,_locked_anim!="" and _v5_pose_time()<_action_lock_until,bool(_get_setting("enable_card_vfx",true)))
+
+func _north_ready()->bool:
+	if not is_instance_valid(_signature):return false
+	var north:=_signature.get_node_or_null("AstraNorth") as Node2D
+	return is_instance_valid(north) and north.is_visible_in_tree() and north.is_processing()

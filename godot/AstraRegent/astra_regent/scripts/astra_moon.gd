@@ -1,0 +1,1645 @@
+extends Node2D
+# Moonlight model A. Coordinates are relative to the lower tip of the throne.
+# Each client uses only its own cast/impact notifications and scene delta.
+const ATLAS := preload("res://astra_regent/vfx/a1_moon.png")
+const PARTS := {"throne":[8,8,868,1338,-456.72,-1155.64,750.82,1157.37],"seat":[1245,8,1041,1430,-212.5,-336.9792,542.1875,744.7917],"apex":[2302,8,1109,1375,-447.2705,-295.2854,687.9653,852.9777],"ascent":[3427,8,565,807,-339,-312,565,807],"settle":[8,1911,579,788,-303,-336,579,788],"rail":[603,1911,390,510,-330.43,-583.01,337.35,441.15],"bend":[1134,1911,501,728,-325,-340,501,728],"brace":[1651,1911,459,719,-273,-354,459,719],"restSleeve":[2126,1911,373,661,-2.3973,-19.5205,127.7397,226.3699],"wing":[2515,1911,859,641,-796,-333,859,641],"strikeSleeve":[8,2715,875,447,-188.0546,-25.7679,298.6348,152.5597],"tail":[899,2715,837,245,-770,-63,837,245],"strikeUpper":[3390,1911,181,225,-78.125,-26.0417,94.2708,117.1875],"locks":[3587,1911,176,203,-90,-6,176,203],"restHand":[1752,2715,310,160,-10.6164,-14.0411,106.1644,54.7945],"innerLocks":[3779,1911,120,136,-59,-65,120,136],"strikeHand":[2078,2715,322,116,-12.4138,-13.4483,111.0345,40],"palm":[2416,2715,188,106,-13.0208,-39.5833,97.9167,55.2083]}
+const GUIDE := {"seat":[390,-73,-256,-55,4,-271,261,-115],"apex":[557,-135,-243,-98,-34,-242,237,-135],"brace":[361,-54,-291,-28,41,-296,180,31],"bend":[380,8,-272,39,103,-284,171,63],"ascent":[488,-97,-241,-69,-15,-253,218,58],"settle":[450,-60,-266,-29,24,-272,272,130]}
+const DETAIL_FRAGMENT := """
+shader_type canvas_item;
+render_mode unshaded;
+varying vec4 tint;
+void vertex(){tint=COLOR;}
+vec4 texel(sampler2D tex,vec2 uv,float level){
+    vec4 c=textureLod(tex,uv,level);
+    return vec4(c.rgb*c.a,c.a);
+}
+void fragment(){
+    // The shared node also draws solid fingers, the radial glow and lines.
+    // Only its full atlas receives the coverage and edge reconstruction.
+    vec2 dx=dFdx(UV);
+    vec2 dy=dFdy(UV);
+    if (TEXTURE_PIXEL_SIZE.x > .00025) {
+        COLOR=texture(TEXTURE,UV)*tint;
+    } else {
+        float px=max(length(dx/TEXTURE_PIXEL_SIZE),length(dy/TEXTURE_PIXEL_SIZE));
+        float lod=clamp(log2(max(1.,px*.44)),0.,2.55);
+        vec2 a=(dx+dy)*.261;
+        vec2 b=(dx-dy)*.261;
+        vec4 center=texel(TEXTURE,UV,lod);
+        vec4 wide=texel(TEXTURE,UV+a,lod)+texel(TEXTURE,UV-a,lod)+texel(TEXTURE,UV+b,lod)+texel(TEXTURE,UV-b,lod);
+        vec4 ink=mix(center,wide*.25,.81*smoothstep(1.,2.5,px));
+        vec4 surround=texel(TEXTURE,UV+.91*dx,lod)+texel(TEXTURE,UV-.91*dx,lod)+texel(TEXTURE,UV+.91*dy,lod)+texel(TEXTURE,UV-.91*dy,lod);
+        vec3 rgb=ink.rgb/max(.001,ink.a);
+        vec3 neighbour=surround.rgb/max(surround.a,.001);
+        float detail=dot(rgb-neighbour,vec3(.23,.65,.12));
+        float strength=mix(.35,.69,smoothstep(.7,3.75,px));
+        rgb+=clamp(detail*strength,-.112,.084)*smoothstep(.25,.79,min(ink.a,surround.a*.25));
+        float aa=clamp(ink.a+.118*(ink.a-surround.a*.25),0.,1.);
+        COLOR=vec4(clamp(rgb,vec3(.0),vec3(1.)),aa)*tint;
+    }
+}
+"""
+const HORN_LENGTH := .57
+const HORN_WIDTH := .77
+const IVORY := Color("fff6da")
+const GOLD := Color("ffcf87")
+const ICE := Color("a6ecff")
+const IRIS := Color("baa5ff")
+
+var source: Node2D
+var tracing := false
+var hidden_source := false
+var old_alpha := 1.
+var clock := 0.
+var action := ""
+var age := 0.
+const CHANNELS := ["stardust","heavenly_drill","lunar_blast"]
+var phase := ""
+var dry := false
+var index := 0
+var stop := -1.
+var pause := 0.
+var delegate := false
+var party := false
+var card_key := 0
+var meshes := {}
+var halo: GradientTexture2D
+var pose := "seat"
+var previous := ""
+var belly := Vector2.ZERO
+var size_k := 1.
+var lean := .0
+var neck := .0
+var feathers := .0
+var mantle := .0
+var reach := .0
+var wrist := .0
+var fire := .0
+var wing_angle := .0
+var length_k := .0
+var lift := .0
+var step := .0
+var drift := .0
+var show_vfx := true
+# Signed local offsets from the belt pivot to the boot contacts. Do not
+# scale a drawing to fit the next one. Move its pivot to the same support.
+var cloth_drag := .0
+var arm_open := .0
+var support_x := .0
+
+func actor_point(p: Vector2) -> Vector2:
+	var host:=source.get_parent() as CanvasItem
+	return host.get_global_transform_with_canvas().affine_inverse()*(get_global_transform_with_canvas()*p)
+
+func ring_frame() -> Vector4:
+	var soles:=belly+Vector2(.0,float(GUIDE[pose][0]))*size_k
+	# The first arc appears after the boot plant. The airborne arc stays
+	# below the toes. During seated casts both halves pass behind the skirt.
+	var free:=action=="big_bang"
+	var gain:=smoothstep(.073,.179,age) if free else .61
+	# Follow the continuous support path in X. Switching from two planted
+	# feet to one pointed boot must not shift the light sideways in a frame.
+	var anchor:=Vector2(support_x,soles.y+39.) if free else belly+Vector2(0.,160.)
+	var p:=actor_point(anchor)
+	var unit:=actor_point(anchor+Vector2.RIGHT).distance_to(p)
+	if tracing and free:
+		print("MOON ring ",action," ",pose," ",snappedf(age,.001)," ",snappedf(p.x,.01)," ",snappedf(p.y,.01)," ",snappedf(actor_point(soles).y,.01)," ",snappedf(unit,.0001))
+	return Vector4(p.x,p.y,unit,gain)
+
+func aura_center() -> Vector2:
+	return actor_point(belly+Vector2(-9.,-68.)*size_k)
+
+# Only this seat's short stock block animation belongs behind the custom rig.
+# HealthBar/BlockIcon and the shields on other actors are unrelated.
+const STOCK_BLOCK:="res://scenes/vfx/vfx_block.tscn"
+var _guard_host:CanvasItem
+var _guard_refs:Array[WeakRef]=[]
+
+func _bind_guard_host()->void:
+	var room:=find_parent("CombatRoom")
+	if room==null:return
+	_guard_host=room.get_node_or_null("CombatVfxContainer") as CanvasItem
+	if not is_instance_valid(_guard_host):return
+	if not _guard_host.child_entered_tree.is_connected(_guard_entered):
+		_guard_host.child_entered_tree.connect(_guard_entered)
+
+func _guard_entered(child:Node)->void:
+	if child.scene_file_path!=STOCK_BLOCK or not child is CanvasItem:return
+	# Creation sets the world anchor after add_child on some builds.
+	_check_guard.call_deferred(weakref(child))
+
+func _check_guard(ref:WeakRef)->void:
+	if not is_inside_tree() or not hidden_source or not show_vfx or not is_visible_in_tree():return
+	var item:=ref.get_ref() as CanvasItem
+	if not is_instance_valid(item) or not is_instance_valid(_guard_host) or item.get_parent()!=_guard_host:return
+	if item.scene_file_path!=STOCK_BLOCK or item.z_index!=0 or not item.z_as_relative:return
+	var fx:=get_parent() as CanvasItem
+	var box:=fx.get_node_or_null("../../Hitbox") as Control
+	var screen:=item.get_global_transform_with_canvas().origin
+	var xf:=fx.get_global_transform_with_canvas()
+	var here:=xf.affine_inverse()*screen
+	var valid_anchor:=absf(here.x)<12. and absf(here.y+178.)<28.
+	if is_instance_valid(box) and box.size.length_squared()>.01:
+		var centre:=box.get_global_transform_with_canvas()*(box.size*.5)
+		valid_anchor=valid_anchor or centre.distance_to(screen)<10.
+	if not valid_anchor:return
+	# CombatVfxContainer is one layer above CombatSceneContainer in 0.115.
+	# Release only nodes we actually moved if the player switches model.
+	if _guard_host.z_index!=-9:return
+	for i in range(_guard_refs.size()-1,-1,-1):
+		if _guard_refs[i].get_ref()==null:_guard_refs.remove_at(i)
+	item.z_index=-2
+	_guard_refs.append(ref)
+	if tracing:print("ASTRA_LAYER guard ",here," ",item.z_index)
+
+func _restore_guard()->void:
+	for ref in _guard_refs:
+		var item:=ref.get_ref() as CanvasItem
+		if is_instance_valid(item) and item.get_parent()==_guard_host and item.z_index==-2:
+			item.z_index=0
+	_guard_refs.clear()
+
+func bind(sprite: Node2D, report: bool, coop: bool) -> void:
+	_bind_guard_host()
+	source=sprite
+	tracing=report
+	party=coop
+	texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	var shader:=Shader.new()
+	shader.code=DETAIL_FRAGMENT
+	var detail:=ShaderMaterial.new()
+	detail.shader=shader
+	material=detail
+	hide()
+	var ramp := Gradient.new()
+	ramp.offsets=PackedFloat32Array([0.,.11,.31,.63,1.])
+	ramp.colors=PackedColorArray([Color.WHITE,Color(1,1,1,.81),Color(1,1,1,.41),Color(1,1,1,.084),Color(1,1,1,0)])
+	halo=GradientTexture2D.new()
+	halo.fill=GradientTexture2D.FILL_RADIAL
+	halo.fill_from=Vector2(.5,.5)
+	halo.fill_to=Vector2(1.,.5)
+	halo.width=96
+	halo.height=96
+	halo.gradient=ramp
+	for name_id in PARTS:
+		if name_id=="strikeSleeve":
+			_mesh(name_id,15,10)
+			continue
+		if name_id not in ["wing","tail"] and not GUIDE.has(name_id):continue
+		if name_id=="tail":_mesh(name_id,96,6)
+		elif name_id=="wing":_mesh(name_id,14,9)
+		elif name_id=="seat":_mesh(name_id,39,49)
+		elif name_id=="apex":_mesh(name_id,37,45)
+		else:_mesh(name_id,25,31)
+
+func _restore() -> void:
+	_restore_guard()
+	if hidden_source and is_instance_valid(source) and source.modulate.a<=.0001:
+		source.modulate.a=old_alpha
+	hidden_source=false
+	hide()
+
+func _exit_tree() -> void:
+	_restore()
+
+func cancel(wait: float=.0) -> void:
+	recoil_left=.0
+	_restore()
+	ready_pose=""
+	attention=.0
+	live_key=""
+	intent=.0
+	ready_at_play=.0
+	arc_start=Vector2.ZERO
+	action=""
+	card_key=0
+	pause=wait
+	delegate=wait>.0
+	stop=-1.
+	previous=""
+
+func begin(id: String, strength: int, key: int, instant: bool) -> void:
+	if instant:return
+	if id not in CHANNELS and id not in ["devastate","big_bang"] and not SCORE.has(id):
+		cancel(.46)
+		return
+	pause=0.
+	delegate=false
+	grip_stamp=-1.
+	press_stamp=-1.
+	_play_started(id)
+	ready_at_play=intent if id=="devastate" else .0
+	if tracing and id=="devastate":print("MOON lead ",ready_at_play)
+	intent=.0
+	arc_start=Vector2.ZERO
+	action=id
+	age=0.
+	phase=""
+	dry=id=="stardust" and strength==0
+	index=0
+	card_key=key
+	previous=""
+	stop=.36 if dry else -1.
+	if tracing:print("MOON start ",id," key=",key)
+
+func impact(id: String, key: int, is_main: bool) -> void:
+	# This is only a QA counter. Neither the pose nor its clock reads it.
+	if not tracing or id!=action or not is_main or (key!=0 and card_key!=0 and key!=card_key):return
+	index+=1
+	print("MOON pulse ",id," ",index)
+
+func finish(id: String,key: int) -> void:
+	_finish_gesture(id,key)
+	if id==action and id in CHANNELS and stop<.0 and (key==card_key or key==0 or card_key==0):
+		stop=maxf(.63,age+.245)
+
+func tick(delta: float, allowed: bool, locked: bool, vfx: bool) -> void:
+	clock+=delta
+	recoil_left=maxf(.0,recoil_left-delta)
+	age+=delta
+	pause=maxf(0.,pause-delta)
+	if not allowed or not is_instance_valid(source) or not source.is_inside_tree():
+		if hidden_source or action!="":cancel()
+		return
+	if pause>0. or (delegate and locked) or not source.is_visible_in_tree():
+		_restore()
+		return
+	delegate=false
+	if not hidden_source:
+		if source.modulate.a<.035:return
+		old_alpha=source.modulate.a
+		hidden_source=true
+	elif source.modulate.a>.0001:
+		old_alpha=source.modulate.a
+	var tint:=source.modulate
+	tint.a=old_alpha
+	modulate=tint
+	source.modulate.a=.0
+	transform=get_parent().get_global_transform_with_canvas().affine_inverse()*source.get_global_transform_with_canvas()*Transform2D(0.,Vector2.ONE*1.235,0.,Vector2(0.,-22.))
+	show_vfx=vfx
+	show()
+	var end := (stop if stop>=0. else 32.) if action in CHANNELS else (1.05 if action=="devastate" else 1.97)
+	if SCORE.has(action):end=_gesture_end()
+	if action!="" and age>=end:
+		if tracing:print("MOON return ",action," pulses=",index)
+		action=""
+		previous=""
+	_animate()
+	# AstraMoonlight is the first child of AstraFxLayer. At the idle
+	# depth, sibling foreground effects also cover the rig during a cast.
+	# Preserve the flight silhouette and the built-in finger sweep.
+	z_index=3 if action=="big_bang" else (2 if action=="devastate" else 0)
+	if tracing and pose!=previous:
+		previous=pose
+		print("MOON pose ",pose," t=",snappedf(age,.001)," hip=",belly)
+	queue_redraw()
+
+func _window(t: float, a: float,b: float,c: float,d: float) -> float:
+	return smoothstep(a,b,t)*(1.-smoothstep(c,d,t))
+
+func _animate() -> void:
+	flight_quill=.0
+	flight_wrist=.0
+	flight_curl=.0
+	flight_locks=.0
+	flight_train=.0
+	flight_dock=.0
+	flight_tip=.0
+	var t := age
+	var breathe:=sin(2.25*clock)
+	var idle:=1. if action=="" else .0
+	pose="seat"
+	belly=Vector2(6.,-451.-1.85*breathe*idle)
+	size_k=fit_ratio
+	lean=.004*breathe*idle
+	neck=.008*sin(2.25*clock-.7)*idle
+	drift=sin(clock*1.85)*.37
+	mantle=.0
+	reach=.071+.022*sin(clock*2.25+.4)*idle
+	wrist=-.035+.021*sin(clock*2.25+.62)*idle
+	fire=0.
+	step=.0
+	lift=.0
+	cloth_drag=.0
+	arm_open=.0
+	support_x=belly.x
+	feathers=.0
+	length_k=.416
+	wing_angle=.092+.024*sin(clock*2.25-.48)*idle
+	channel_u=.0
+	prep=.0
+	stroke_u=.0
+	settle_u=.0
+	follow=.0
+	if action=="" and intent>.001:
+		_poise(intent)
+	elif action in CHANNELS:
+		# Only a card start and its matching finish can drive the joints.
+		var drill:=action=="heavenly_drill"
+		var lunar:=action=="lunar_blast"
+		var duration:=.161 if drill else (.183 if lunar else .136)
+		var release_at:=stop-.228 if stop>=0. else 31.77
+		var u:=_drive(t/duration)*(1.-smoothstep(release_at,stop if stop>=.0 else 32.,t))
+		var pose_phase:="start" if t<duration else ("hold" if t<release_at else "release")
+		if dry:u=.0
+		channel_u=u
+		var aim:=.124 if drill else (-.674 if lunar else -.392)
+		var hand_angle:=.612 if drill else (-.35 if lunar else -.106)
+		reach=lerpf(reach,aim,u)
+		wrist=lerpf(wrist,hand_angle,u)
+		lean=lerpf(lean,.161 if drill else (-.098 if lunar else -.046),u)
+		neck=lerpf(neck,.038 if drill else (-.195 if lunar else -.11),u)
+		belly+=Vector2(25. if drill else 3.,-7.)*u
+		wing_angle+=(.21 if drill else .12)*u
+		length_k+=(.089 if drill else .046)*u
+		mantle=.21*u
+		fire=.93*u if action=="stardust" else .0
+		if phase!=pose_phase:
+			phase=pose_phase
+			if tracing:print("MOON stage ",action," ",phase)
+		if tracing and phase=="hold":
+			print("MOON hold ",action," ",snappedf(reach,.0001)," ",snappedf(wrist,.0001))
+	elif action=="devastate":
+		_decree(t)
+	elif action=="big_bang":
+		_ascend(t)
+	if pose=="seat":
+		_gesture()
+		belly+=Vector2(fit_x,float(mount[4])+451.)
+		_take_hit()
+		_seated_joints()
+		_pose_trace()
+		if tracing and CONTACT.has(action):_audit_contact()
+	if tracing and action in ["devastate","big_bang"]:
+		print("MOON body ",action," ",pose," ",snappedf(age,.001)," ",snappedf(belly.x,.01)," ",snappedf(belly.y,.01)," ",size_k," ",snappedf(lean,.001)," ",snappedf(reach,.001))
+
+# A quick acceleration, then constant travel and a short brake. No overshoot.
+func _drive(u: float) -> float:
+	var x:=clampf(u,.0,1.)
+	if x<.15:return x*x/.255
+	if x>.85:return 1.-(1.-x)*(1.-x)/.255
+	return (x-.075)/.85
+
+func _plant() -> void:
+	# A cel change can move the belt. The shoe is still constrained to
+	# the same baseline, without stretching the leg or its surroundings.
+	var sole:=Vector2(0.,float(GUIDE[pose][0]))
+	if pose!="seat":
+		belly.y=-25.-sole.y*size_k-446.*lift-109.*(1.-step)
+		if pose=="bend":belly.x-=23.
+		if pose=="brace":belly.x-=28.
+		if pose=="raise":belly.x+=12.
+
+# Devastate. Only the card's targeting state can wind up ahead of the
+# actual play. A cancelled aim unwinds without ever spawning a strike.
+var intent := 0.
+var ready_at_play := 0.
+var arc_start := Vector2.ZERO
+
+func _horn_joint(id: String, point: Vector2) -> Vector2:
+	# Fixed seam at the hairline. Only vertices on the exposed tapered
+	# shaft are controlled by these two bind-space joints.
+	if not GUIDE.has(id):return point
+	var m:Array=GUIDE[id]
+	var near_x:=float(m[1])
+	var near_h:=float(m[2])
+	var far_x:=float(m[4])
+	var far_h:=float(m[5])
+	var split:=float(m[3])
+	var y:=point.y
+	var x:=point.x
+	if x<split and y<near_h:
+		var weight:=smoothstep(0.,20.,near_h-y)*smoothstep(0.,9.,split-x)
+		var axis:=near_x-.10*(near_h-y)
+		x=lerpf(x,axis+(x-axis)*HORN_WIDTH,weight)
+		y=near_h+(y-near_h)*HORN_LENGTH
+	elif x>far_x-14. and y<far_h:
+		var weight:=smoothstep(far_x-14.,far_x-6.,x)
+		if id=="seat":weight*=smoothstep(-317.,-291.,y)
+		x=lerpf(x,far_x+(x-far_x)*.83,weight*smoothstep(.0,17.,far_h-y))
+		y=lerpf(y,far_h+(y-far_h)*.69,weight)
+	return Vector2(x,y)
+
+# Devastate R6. The leg, belt, thigh and throne share one bind pose.
+# Only the right (near) arm leads. All angles are measured in canvas space.
+var hover_age := .0
+var channel_u := .0
+var prep := .0
+var stroke_u := .0
+var settle_u := .0
+var follow := .0
+var upper := Transform2D.IDENTITY
+var fore := Transform2D.IDENTITY
+var fingers := Transform2D.IDENTITY
+var rear := Transform2D.IDENTITY
+var resting := Transform2D.IDENTITY
+var hem_angle := .0
+var depth := .0
+
+func aim_decree(active: bool, dt: float, hovered: bool) -> void:
+	if action!="" or not hidden_source:
+		hover_age=.0
+		intent=.0
+		return
+	hover_age=hover_age+dt if hovered else .0
+	var goal:=1. if active else (.35 if hover_age>.105 else .0)
+	intent=move_toward(intent,goal,dt*(3.7 if active else 4.1))
+
+func _poise(f: float) -> void:
+	var focus:=smoothstep(.0,.63,f)
+	prep=smoothstep(.13,1.,f)
+	lean+=.022*focus
+	neck+=.051*focus
+	wing_angle+=.028*prep
+
+func _decree(t: float) -> void:
+	# Aim is optional. In a quick play the eyes lead the elbow, then
+	# the shoulder turns before the hand cuts down and out to the right.
+	var start:=lerpf(ready_at_play,1.,clampf(t/.113,.0,1.))
+	var ease:=smoothstep(.51,.935,t)
+	_poise(start)
+	stroke_u=smoothstep(.109,.253,t)
+	settle_u=smoothstep(.53,.914,t)
+	prep*=1.-settle_u
+	var press:=smoothstep(.095,.23,t)*(1.-ease)
+	follow=smoothstep(.156,.303,t)*(1.-smoothstep(.33,.577,t))
+	lean=lean*(1.-ease)+.048*press
+	neck=neck*(1.-ease)-.048*press
+	wing_angle=.092+.025*prep-.058*press
+	feathers=-.034*follow
+	cloth_drag=.029*follow-.009*_window(t,.525,.704,.751,.953)
+	# Hold the pelvis still. Return to breathing before the action clock ends.
+	var breathe:=sin(2.25*clock)*ease
+	belly.y-=1.85*breathe
+	lean+=.004*breathe
+	neck+=.008*sin(2.25*clock-.7)*ease
+	wing_angle+=.024*sin(clock*2.25-.48)*ease
+
+func _project_arm(angle: float, yaw: float, unit: float, pivot: Vector2) -> Transform2D:
+	# Rotate in the plane of the arm, then turn the plane in depth.
+	# Project the two axes orthographically, just like the wing joints.
+	var plane:=Basis(Vector3.UP,yaw)*Basis(Vector3.BACK,angle)
+	return Transform2D(Vector2(plane.x.x,plane.x.y)*unit,Vector2(plane.y.x,plane.y.y)*unit,pivot)
+
+func _seated_joints() -> void:
+	# The deltoid, elbow, cuff and knuckles form one forward-kinematic
+	# chain. No rescaling of a bone and no frame-dependent integration.
+	var cut:=stroke_u*(1.-settle_u)
+	var shoulder:=belly+Vector2(-44.,-112.).rotated(lean)*size_k
+	var turn:=lean-.052+.021*prep-.737*cut
+	# Clear the resting wrist before the elbow finishes travelling.
+	var swing:=.423-1.013*prep+.877*cut+.076*sin(PI*stroke_u)*(1.-settle_u)
+	var hand:=swing-.124+.118*prep+.051*cut
+	depth=1.075*(prep-cut)
+	turn+=shoulder_shift
+	swing+=elbow_shift
+	hand+=elbow_shift+hand_shift
+	depth+=foreshorten
+	upper=Transform2D(turn,Vector2.ONE*size_k,.0,shoulder)
+	var elbow:=upper*Vector2(-36.,80.)
+	fore=_project_arm(swing+.071,depth,size_k,elbow)
+	fingers=_project_arm(hand,.81*depth,.88*size_k,fore*Vector2(112.,-8.))
+	hem_angle=-.105-.164*prep+.295*cut-.23*follow
+	hem_angle+=hem_shift
+	# The left cuff is anchored in throne space. The sleeve can foreshorten
+	# as the shoulder moves. The left hand rests against the same gold rim.
+	var pivot:=belly+Vector2(51.,-88.).rotated(lean)*size_k
+	var support:=Vector2(float(mount[2]),float(mount[3])+1.6*sin(clock*2.25-.31))
+	var raised:=pivot+Vector2(74.,-52.).rotated(lean+reach)*size_k
+	pivot+=Vector2(-19.,-9.).rotated(lean)*size_k
+	var cuff:=support.lerp(raised,channel_u)
+	var span:=cuff-pivot
+	rear=Transform2D(span.angle(),Vector2(span.length()/127.,size_k),.0,pivot)
+	var angle:=lerpf(.383,lean+reach+wrist,channel_u)
+	if action=="the_sealed_throne":angle+=.128*_window(age,.022,.209,.276,.643)
+	resting=Transform2D(angle,Vector2.ONE*size_k,.0,cuff)
+	if tracing and (action=="devastate" or intent>.0):
+		var l:=resting*Vector2(47.,10.)
+		var r:=fingers*Vector2(48.,8.)
+		var tip:=_finger()
+		var z1:=(Basis(Vector3.UP,depth)*Basis(Vector3.BACK,swing+.071)*Vector3(112.,-8.,0.)).z*size_k
+		var z2:=(Basis(Vector3.UP,.81*depth)*Basis(Vector3.BACK,hand)*Vector3(98.,14.,0.)).z*size_k*.88
+		var points:=[age if action!="" else -intent,belly.x,l.x,l.y,r.x,r.y,tip.x,tip.y,shoulder.distance_to(elbow),Vector2(elbow.distance_to(fingers.origin),z1).length(),Vector2(fingers.origin.distance_to(tip),z2).length(),fingers.get_rotation()-fore.get_rotation(),hem_angle,lean,neck]
+		var row:=PackedStringArray()
+		for v in points:row.append(str(snappedf(v,.0001)))
+		print("MOON throne "," ".join(row))
+		if action=="devastate" and age<.32:print("MOON hand seat ",snappedf(age,.001)," ",actor_point(tip))
+
+func _finger() -> Vector2:
+	return fingers*Vector2(98.,14.)
+
+func cut_tip_world() -> Vector2:
+	return get_global_transform_with_canvas()*_finger()
+
+func _seat_back(rim: Color) -> void:
+	_part("restSleeve",rear,rim)
+	if channel_u<.44:_part("restHand",resting,rim)
+	else:_part("palm",resting,rim)
+
+func _seat_front(rim: Color) -> void:
+	_part("strikeUpper",upper,rim)
+	# Skin only the loose, hanging part of the bell sleeve. Its mouth
+	# and bracelet stay on the forearm through the whole swing.
+	var hem:=Transform2D(hem_angle,Vector2.ONE*size_k,.0,fore.origin)
+	var points:=PackedVector2Array()
+	var vertices:PackedVector2Array=meshes.strikeSleeve[0]
+	for p in vertices:
+		var loose:=smoothstep(16.,96.,p.y)*(1.-smoothstep(22.,89.,p.x))
+		var loose_hem:=Vector2(p.x*(1.-.18*smoothstep(.0,142.,-p.x)),p.y)
+		points.append((fore*p).lerp(hem*loose_hem,loose))
+	_submit("strikeSleeve",points,rim)
+	if finger_mix>.005:_flex_hand(rim)
+	else:_part("strikeHand",fingers,rim)
+	_accent()
+	if show_vfx and CONTACT.has(action):_contact_light()
+	if show_vfx and fire>.0:_crystal(resting*Vector2(40.,-63.),fire)
+	if action=="devastate":_swipe()
+
+func _swipe() -> void:
+	if not show_vfx:return
+	var tip:=_finger()
+	if age<=.121 or arc_start==Vector2.ZERO:arc_start=tip
+	var glow:=_window(age,.098,.163,.202,.285)
+	if glow<.005:return
+	var mid:=Vector2(lerpf(arc_start.x,tip.x,.81),lerpf(arc_start.y,tip.y,.17))
+	var crop:=smoothstep(.173,.274,age)
+	var prev:=arc_start.lerp(mid,crop).lerp(mid.lerp(tip,crop),crop)
+	for j in range(1,15):
+		var f:=j/14.
+		var u:=lerpf(crop,1.,f)
+		var p:=arc_start.lerp(mid,u).lerp(mid.lerp(tip,u),u)
+		var w:=glow*sin(f*1.94)
+		draw_line(prev,p,Color("ff7044",.43*w),15.*w,true)
+		draw_line(prev,p,Color(IVORY,.95*w),4.3*w,true)
+		prev=p
+	_glow(tip,Vector2(59.,47.),Color("ffb15f"),glow*.84)
+
+
+# Motion 06. Age in seconds drives one coherent body/wing/cloth performance.
+# Keys are height, forward carry, three wing joints, chest, neck, shoulders,
+# two locks, two cloth hinges and two tail joints. Generated by forge/flight.cjs.
+const FLIGHT_HZ:=120.
+const FLIGHT_KEYS:=[[0,0,0,0,0,0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0,0,0,0,0,0],[0,0.008177,0,0,0,0,0,0,0,0,0,0,0,0],[0.015675,0.017626,0,0,0,0,0,0,0,0,0,0,0,0],[0.050523,0.027235,0,0,0,0,0,0,0,0,0,0,0,0],[0.084318,0.037,0,0,0,0,0,0,-0.000028,-0.000011,-0.000021,-0.000006,-0.000029,-0.000019],[0.117093,0.046918,0,0,0,0,0,0,-0.00022,-0.00009,-0.000166,-0.000047,-0.000229,-0.000154],[0.148877,0.056982,0,0,0,0,0,0,-0.000749,-0.000321,-0.000573,-0.000169,-0.00079,-0.000546],[0.179701,0.067189,0,0,0,0,0,0,-0.001792,-0.000809,-0.001386,-0.000432,-0.001911,-0.00136],[0.209593,0.077533,0,0,0,0,0,0,-0.003493,-0.00167,-0.002732,-0.000905,-0.003774,-0.00277],[0.238581,0.088011,0,0,0,-0.000001,0,0,-0.005953,-0.003024,-0.004714,-0.001661,-0.006519,-0.004945],[0.266692,0.098616,0,0,0,-0.000006,0,0,-0.009218,-0.004988,-0.007395,-0.002778,-0.010241,-0.008041],[0.293954,0.109345,0,0,0,-0.000023,0,0,-0.013283,-0.007666,-0.010799,-0.004331,-0.014978,-0.012189],[0.320391,0.120193,0,0,0,-0.000064,0.000002,0,-0.018089,-0.011143,-0.014912,-0.006391,-0.020717,-0.017489],[0.346028,0.131155,0,0,0,-0.000145,0.000005,0,-0.023537,-0.015474,-0.019684,-0.009013,-0.027392,-0.024006],[0.37089,0.142226,0,0,0,-0.00029,0.000013,0,-0.029497,-0.020684,-0.02503,-0.012242,-0.034894,-0.031761],[0.395,0.153402,0,0,0,-0.000524,0.000028,0,-0.035813,-0.026757,-0.030841,-0.016101,-0.043075,-0.04073],[0.418381,0.164679,0.000294,0.000003,0,-0.000874,0.000057,0,-0.04232,-0.033638,-0.036988,-0.02059,-0.051757,-0.050844],[0.441055,0.17605,0.001281,0.000032,0.000001,-0.001371,0.000105,0,-0.048845,-0.041231,-0.043325,-0.025684,-0.06074,-0.061982],[0.463043,0.187512,0.003092,0.000143,0.000005,-0.002039,0.000181,-0.000001,-0.055224,-0.049401,-0.049701,-0.031333,-0.069809,-0.07398],[0.484366,0.19906,0.005829,0.000416,0.000021,-0.002901,0.00029,-0.000009,-0.0613,-0.057976,-0.055957,-0.037455,-0.07874,-0.086628],[0.505043,0.210689,0.009555,0.000954,0.000066,-0.003974,0.000432,-0.000042,-0.066933,-0.066755,-0.06194,-0.043946,-0.087309,-0.099675],[0.525094,0.222395,0.014284,0.001867,0.000168,-0.005265,0.000602,-0.000128,-0.072,-0.075514,-0.0675,-0.050672,-0.095293,-0.112834],[0.544538,0.234172,0.019986,0.003263,0.000368,-0.006773,0.000789,-0.000302,-0.076398,-0.084012,-0.072498,-0.057479,-0.10248,-0.125788],[0.563392,0.246017,0.026577,0.005232,0.000719,-0.008482,0.000981,-0.000603,-0.080046,-0.092,-0.076807,-0.06419,-0.108666,-0.138198],[0.581674,0.257924,0.033919,0.007835,0.001279,-0.010365,0.00116,-0.00107,-0.082879,-0.099229,-0.080312,-0.070613,-0.113664,-0.149706],[0.5994,0.269889,0.041821,0.011095,0.002107,-0.012381,0.001311,-0.001736,-0.08485,-0.105456,-0.082916,-0.076544,-0.117305,-0.159945],[0.616586,0.281906,0.050038,0.014982,0.003256,-0.014475,0.00142,-0.002623,-0.085924,-0.110453,-0.084537,-0.081772,-0.119442,-0.168549],[0.633249,0.293972,0.058276,0.019412,0.004761,-0.016576,0.001472,-0.003738,-0.086076,-0.114011,-0.085107,-0.086081,-0.119953,-0.175155],[0.649402,0.306082,0.066463,0.024339,0.006656,-0.018677,0.001466,-0.005087,-0.085638,-0.116426,-0.084927,-0.089631,-0.119237,-0.18016],[0.66506,0.318231,0.074836,0.029827,0.009002,-0.020851,0.001406,-0.006698,-0.085177,-0.118389,-0.084542,-0.092903,-0.118044,-0.184578],[0.680237,0.330414,0.083332,0.035843,0.011834,-0.023086,0.001289,-0.00858,-0.084732,-0.119929,-0.083983,-0.095889,-0.116397,-0.188407],[0.694946,0.342626,0.091882,0.04234,0.015173,-0.025364,0.001116,-0.010734,-0.084331,-0.121071,-0.083276,-0.098579,-0.114313,-0.191634],[0.709199,0.354863,0.100416,0.049268,0.019033,-0.027671,0.000885,-0.013158,-0.083994,-0.121846,-0.082441,-0.100964,-0.111812,-0.194254],[0.723009,0.36712,0.108867,0.056568,0.023416,-0.029988,0.000598,-0.015847,-0.083736,-0.122289,-0.081499,-0.103041,-0.108915,-0.196262],[0.736387,0.379393,0.117165,0.064179,0.028313,-0.032301,0.000258,-0.018788,-0.083565,-0.122435,-0.080466,-0.104809,-0.105648,-0.197659],[0.749345,0.391677,0.125242,0.072034,0.033706,-0.03459,-0.000133,-0.021969,-0.083484,-0.122322,-0.079357,-0.106272,-0.102039,-0.198449],[0.761893,0.403966,0.133029,0.080065,0.039567,-0.03684,-0.000572,-0.025373,-0.08349,-0.121989,-0.078184,-0.107434,-0.098118,-0.198638],[0.77404,0.416257,0.140457,0.088203,0.045861,-0.039032,-0.001056,-0.028978,-0.083577,-0.121473,-0.076958,-0.108303,-0.093918,-0.198237],[0.785797,0.428544,0.147458,0.096377,0.052544,-0.041149,-0.00158,-0.032764,-0.083732,-0.12081,-0.075686,-0.10889,-0.089476,-0.19726],[0.797173,0.440823,0.153962,0.104514,0.059565,-0.043175,-0.00214,-0.036705,-0.083943,-0.120033,-0.074375,-0.109205,-0.084829,-0.195724],[0.808176,0.45309,0.159902,0.112543,0.066871,-0.045091,-0.002732,-0.040775,-0.084192,-0.119173,-0.073028,-0.109263,-0.080015,-0.193646],[0.818814,0.465339,0.165209,0.120391,0.074399,-0.04688,-0.003353,-0.044946,-0.08446,-0.118257,-0.071648,-0.109076,-0.075076,-0.191049],[0.829096,0.477566,0.169813,0.127986,0.082088,-0.048525,-0.003998,-0.04919,-0.084726,-0.11731,-0.070238,-0.10866,-0.070051,-0.187958],[0.839029,0.489766,0.173646,0.135257,0.08987,-0.050012,-0.004663,-0.053477,-0.084971,-0.11635,-0.068798,-0.10803,-0.064982,-0.1844],[0.84862,0.501934,0.176639,0.142132,0.097677,-0.051333,-0.005344,-0.057775,-0.085172,-0.115392,-0.067328,-0.107201,-0.059908,-0.180403],[0.857875,0.514066,0.178724,0.148539,0.105439,-0.052489,-0.006036,-0.062055,-0.08531,-0.114448,-0.065827,-0.106188,-0.054869,-0.175999],[0.866801,0.526157,0.179832,0.154408,0.113084,-0.053486,-0.006735,-0.066285,-0.085363,-0.113526,-0.064295,-0.105006,-0.049904,-0.171222],[0.875403,0.538202,0.18,0.159669,0.12054,-0.054334,-0.007435,-0.070431,-0.085313,-0.112627,-0.06273,-0.10367,-0.045048,-0.166105],[0.883687,0.550197,0.18,0.164268,0.127735,-0.055043,-0.008128,-0.074464,-0.085142,-0.111753,-0.06113,-0.102193,-0.040336,-0.160685],[0.891658,0.562137,0.18,0.168193,0.134599,-0.055628,-0.008807,-0.078349,-0.084836,-0.110899,-0.059493,-0.100589,-0.0358,-0.154999],[0.899321,0.574018,0.18,0.171468,0.141066,-0.056103,-0.009461,-0.082056,-0.084379,-0.110058,-0.057816,-0.098869,-0.031471,-0.149086],[0.906681,0.585833,0.18,0.174139,0.147081,-0.056481,-0.010078,-0.085551,-0.083761,-0.109222,-0.056097,-0.097046,-0.027373,-0.142983],[0.913741,0.59758,0.17997,0.176266,0.152598,-0.056775,-0.010647,-0.088803,-0.082974,-0.108379,-0.054332,-0.09513,-0.023528,-0.136731],[0.920505,0.609252,0.178442,0.177898,0.157587,-0.056999,-0.011154,-0.091782,-0.082012,-0.107516,-0.052521,-0.093129,-0.019955,-0.130368],[0.926977,0.620846,0.174691,0.179011,0.162029,-0.057162,-0.011592,-0.094471,-0.080873,-0.106621,-0.050661,-0.091052,-0.016665,-0.123932],[0.933161,0.632357,0.16884,0.179508,0.165913,-0.057277,-0.011959,-0.096862,-0.079558,-0.105677,-0.048752,-0.088908,-0.013665,-0.117462],[0.939058,0.64378,0.161008,0.179258,0.169226,-0.057347,-0.012258,-0.098961,-0.078073,-0.104671,-0.046793,-0.086701,-0.010956,-0.110993],[0.944673,0.65511,0.151318,0.178111,0.171945,-0.057367,-0.012494,-0.10078,-0.076422,-0.103588,-0.044786,-0.084438,-0.008538,-0.104561],[0.950007,0.666342,0.139889,0.175921,0.174037,-0.057321,-0.012676,-0.102332,-0.074613,-0.102415,-0.042729,-0.082123,-0.006408,-0.098199],[0.955063,0.677473,0.126845,0.172556,0.175455,-0.057192,-0.012812,-0.103622,-0.072652,-0.101139,-0.040624,-0.079761,-0.004561,-0.091938],[0.959842,0.688497,0.112305,0.167906,0.176135,-0.056956,-0.012914,-0.104637,-0.070544,-0.099749,-0.03847,-0.077355,-0.002997,-0.085806],[0.964348,0.699409,0.096391,0.161884,0.176004,-0.056592,-0.012992,-0.105354,-0.068291,-0.098235,-0.036266,-0.074907,-0.001715,-0.07983],[0.96858,0.710205,0.079224,0.154434,0.174981,-0.056078,-0.013059,-0.105741,-0.065894,-0.096588,-0.03401,-0.07242,-0.000719,-0.074033],[0.972541,0.720881,0.060925,0.145525,0.172981,-0.055395,-0.013126,-0.105765,-0.06335,-0.0948,-0.031699,-0.069895,-0.000013,-0.068438],[0.976233,0.73143,0.041616,0.135153,0.16992,-0.054526,-0.013197,-0.105393,-0.060658,-0.092866,-0.029332,-0.067333,0.000393,-0.063062],[0.979655,0.74185,0.021417,0.123338,0.165723,-0.053457,-0.013266,-0.104595,-0.057812,-0.090781,-0.026907,-0.064734,0.000493,-0.057924],[0.982809,0.752134,0.00045,0.110119,0.160321,-0.052177,-0.013328,-0.103345,-0.054808,-0.08854,-0.024422,-0.0621,0.00028,-0.053039],[0.985697,0.762279,-0.021164,0.095558,0.153661,-0.05068,-0.013372,-0.101621,-0.051644,-0.086139,-0.021879,-0.059428,-0.000253,-0.04842],[0.988318,0.772279,-0.043304,0.07973,0.145703,-0.048961,-0.01339,-0.099408,-0.048319,-0.083575,-0.01928,-0.05672,-0.001105,-0.044079],[0.990673,0.78213,-0.065849,0.062722,0.136425,-0.04702,-0.013374,-0.096699,-0.044835,-0.080846,-0.01663,-0.053973,-0.002272,-0.040028],[0.992762,0.791828,-0.088677,0.044634,0.125822,-0.044857,-0.013318,-0.09349,-0.0412,-0.07795,-0.013934,-0.051188,-0.003744,-0.036275],[0.994587,0.801367,-0.111668,0.025572,0.113908,-0.042478,-0.013217,-0.089787,-0.037422,-0.074885,-0.011203,-0.048363,-0.005506,-0.032829],[0.996147,0.810742,-0.1347,0.005652,0.100712,-0.039889,-0.013071,-0.0856,-0.033515,-0.071652,-0.008447,-0.045499,-0.007534,-0.029694],[0.997442,0.81995,-0.157651,-0.015008,0.086279,-0.0371,-0.012881,-0.080945,-0.029495,-0.06825,-0.005679,-0.042593,-0.009801,-0.026875],[0.998472,0.828986,-0.180402,-0.036287,0.070671,-0.034119,-0.01265,-0.075844,-0.02538,-0.064682,-0.002913,-0.039647,-0.012276,-0.024373],[0.999239,0.837844,-0.202831,-0.058059,0.053962,-0.03096,-0.012384,-0.070323,-0.021191,-0.060951,-0.000164,-0.036662,-0.014924,-0.022189],[0.999741,0.84652,-0.224816,-0.0802,0.036236,-0.027637,-0.012089,-0.064412,-0.016947,-0.05706,0.002553,-0.033638,-0.017708,-0.02032],[0.999979,0.855009,-0.246236,-0.102581,0.017589,-0.024162,-0.011774,-0.058147,-0.012669,-0.053017,0.005223,-0.030579,-0.020592,-0.018759],[0.999952,0.863307,-0.26697,-0.125075,-0.001877,-0.020551,-0.01145,-0.051565,-0.008377,-0.048828,0.007832,-0.027487,-0.023538,-0.0175],[0.999659,0.871409,-0.286897,-0.147557,-0.02205,-0.016821,-0.011125,-0.044706,-0.00409,-0.044503,0.010368,-0.024367,-0.026512,-0.016531],[0.999094,0.87931,-0.305897,-0.169899,-0.042815,-0.012988,-0.010811,-0.037614,0.000177,-0.040052,0.01282,-0.021222,-0.029478,-0.015839],[0.998253,0.887005,-0.323846,-0.191974,-0.064053,-0.009068,-0.01052,-0.030333,0.004409,-0.035487,0.015178,-0.018059,-0.032404,-0.015406],[0.997132,0.894491,-0.340626,-0.213658,-0.08564,-0.005078,-0.010263,-0.022911,0.008595,-0.03082,0.017435,-0.014884,-0.035261,-0.015214],[0.995726,0.901761,-0.356113,-0.234824,-0.107452,-0.001037,-0.010052,-0.015395,0.012725,-0.026063,0.019587,-0.011702,-0.038021,-0.015241],[0.994031,0.908812,-0.370188,-0.25535,-0.129363,0.003038,-0.009897,-0.007834,0.016791,-0.021231,0.021628,-0.008521,-0.040659,-0.015463],[0.992042,0.915639,-0.382728,-0.27511,-0.151246,0.007131,-0.009811,-0.000279,0.020787,-0.016338,0.023558,-0.005349,-0.043152,-0.015856],[0.989755,0.922237,-0.393613,-0.293981,-0.172973,0.011222,-0.009805,0.007221,0.024707,-0.011398,0.025374,-0.002193,-0.04548,-0.016394],[0.987165,0.928601,-0.402722,-0.31184,-0.194416,0.015294,-0.009889,0.014614,0.028547,-0.006425,0.027078,0.00094,-0.047626,-0.017048],[0.984268,0.934726,-0.409933,-0.328566,-0.215449,0.019331,-0.010073,0.021849,0.032302,-0.001432,0.028671,0.004041,-0.049571,-0.017791],[0.98106,0.940609,-0.415126,-0.344035,-0.235945,0.023313,-0.010369,0.028874,0.035968,0.003567,0.030154,0.007104,-0.051301,-0.018595],[0.977535,0.946244,-0.418178,-0.358127,-0.255778,0.027224,-0.010787,0.035638,0.03954,0.008559,0.031529,0.01012,-0.0528,-0.019432],[0.97369,0.951626,-0.419,-0.370718,-0.274822,0.031046,-0.011336,0.04209,0.043013,0.013532,0.032798,0.013083,-0.054052,-0.020274],[0.969521,0.956751,-0.419,-0.381708,-0.292953,0.034761,-0.012026,0.048178,0.046379,0.018474,0.033964,0.015986,-0.055043,-0.021094],[0.965022,0.961614,-0.419,-0.391073,-0.31005,0.038352,-0.012866,0.053851,0.04963,0.023374,0.035028,0.018823,-0.055755,-0.021864],[0.960189,0.966211,-0.418639,-0.398874,-0.325999,0.041802,-0.013862,0.059058,0.052756,0.02822,0.035991,0.021589,-0.056168,-0.022558],[0.955017,0.970536,-0.416666,-0.405186,-0.340706,0.045093,-0.015009,0.063767,0.055745,0.033004,0.036853,0.024278,-0.056264,-0.023151],[0.949503,0.974585,-0.413055,-0.410058,-0.354094,0.048208,-0.016295,0.067964,0.058584,0.037714,0.037614,0.026885,-0.056019,-0.023619],[0.943642,0.978354,-0.407892,-0.413515,-0.366107,0.05113,-0.017701,0.071655,0.061259,0.04234,0.038273,0.029406,-0.055413,-0.023938],[0.937429,0.981837,-0.401266,-0.415569,-0.376707,0.053842,-0.019205,0.074858,0.063756,0.046872,0.03883,0.031837,-0.054424,-0.024083],[0.93086,0.98503,-0.393264,-0.416227,-0.385869,0.056326,-0.020781,0.077601,0.06606,0.0513,0.039284,0.034174,-0.053031,-0.024033],[0.92393,0.987928,-0.383975,-0.415497,-0.39358,0.058566,-0.022403,0.079917,0.068159,0.055613,0.039636,0.036415,-0.051216,-0.023765],[0.916635,0.990527,-0.373486,-0.413388,-0.399835,0.060554,-0.024044,0.081844,0.070042,0.0598,0.039885,0.038555,-0.048964,-0.023258],[0.908971,0.992822,-0.361886,-0.409917,-0.404636,0.062289,-0.025672,0.083422,0.0717,0.063851,0.040035,0.040594,-0.046263,-0.022491],[0.900933,0.994808,-0.349262,-0.40511,-0.407989,0.063769,-0.027247,0.084685,0.073125,0.067754,0.040089,0.042527,-0.043105,-0.021445],[0.892516,0.99648,-0.335702,-0.398998,-0.409906,0.064988,-0.028728,0.085652,0.074315,0.071498,0.04005,0.044355,-0.039489,-0.0201],[0.883716,0.997834,-0.321295,-0.391623,-0.410402,0.065937,-0.030071,0.086328,0.075269,0.075072,0.039924,0.046074,-0.035417,-0.018438],[0.874529,0.998865,-0.306128,-0.383033,-0.409498,0.066607,-0.031235,0.086706,0.07599,0.078465,0.039719,0.047684,-0.030898,-0.016442],[0.86495,0.999568,-0.290289,-0.373286,-0.407219,0.066989,-0.032183,0.086775,0.076483,0.081667,0.039444,0.049185,-0.025948,-0.014098],[0.854975,0.999939,-0.273866,-0.362443,-0.403593,0.067076,-0.032883,0.08652,0.076759,0.08467,0.039108,0.050575,-0.020587,-0.011392],[0.844599,0.999852,-0.256947,-0.350573,-0.398657,0.066863,-0.033305,0.085926,0.076829,0.087464,0.038725,0.051856,-0.01484,-0.008313],[0.833818,0.998205,-0.23962,-0.33775,-0.39245,0.066347,-0.033428,0.084979,0.076708,0.090043,0.038307,0.053029,-0.008739,-0.004853],[0.822628,0.994788,-0.221973,-0.324052,-0.385018,0.065529,-0.033233,0.083666,0.076412,0.092402,0.037868,0.054095,-0.002318,-0.001004],[0.811023,0.989665,-0.204094,-0.309559,-0.376414,0.064413,-0.032709,0.081979,0.07596,0.094537,0.037424,0.055058,0.004384,0.003236],[0.798999,0.982904,-0.18607,-0.294354,-0.366693,0.063003,-0.031849,0.079913,0.075371,0.096446,0.036989,0.05592,0.011326,0.007867],[0.786553,0.974569,-0.16799,-0.278523,-0.355918,0.061309,-0.030651,0.077469,0.074663,0.09813,0.036581,0.056686,0.018468,0.012886],[0.773679,0.964726,-0.149942,-0.262153,-0.344154,0.059342,-0.029115,0.074649,0.073856,0.09959,0.036212,0.057361,0.025765,0.018286],[0.760373,0.95344,-0.132014,-0.245333,-0.331474,0.057115,-0.02725,0.071464,0.072969,0.100832,0.035899,0.057952,0.033175,0.024057],[0.74663,0.940778,-0.114293,-0.22815,-0.31795,0.054643,-0.025063,0.067925,0.072018,0.101861,0.035653,0.058464,0.040657,0.030186],[0.732447,0.926805,-0.096867,-0.210694,-0.303661,0.051944,-0.022569,0.064051,0.07102,0.102685,0.035488,0.058906,0.048173,0.036656],[0.717818,0.911586,-0.079825,-0.193056,-0.288688,0.049035,-0.019784,0.059862,0.069988,0.103315,0.035414,0.059286,0.055684,0.043447],[0.70274,0.895187,-0.063254,-0.175324,-0.273113,0.045936,-0.016726,0.055382,0.068937,0.103759,0.03544,0.059614,0.063156,0.050537],[0.687207,0.877674,-0.047243,-0.157589,-0.257022,0.042669,-0.013416,0.050639,0.067876,0.104032,0.035573,0.059899,0.070557,0.057901],[0.671215,0.859112,-0.031879,-0.139939,-0.2405,0.039256,-0.009877,0.045663,0.066815,0.104146,0.035819,0.06015,0.07786,0.065511],[0.654761,0.839567,-0.01725,-0.122465,-0.223636,0.035718,-0.006135,0.040488,0.065761,0.104115,0.036182,0.060379,0.085039,0.073339],[0.637838,0.819105,-0.003444,-0.105256,-0.206518,0.032079,-0.002214,0.035148,0.064722,0.103952,0.036664,0.060595,0.09207,0.081353],[0.620444,0.797791,0.009451,-0.088401,-0.189236,0.028364,0.001857,0.02968,0.063703,0.103673,0.037266,0.06081,0.098935,0.089521],[0.602573,0.775691,0.021346,-0.071989,-0.171877,0.024595,0.006051,0.024122,0.062707,0.103291,0.037987,0.061033,0.105614,0.097813],[0.584221,0.75287,0.032155,-0.056108,-0.154533,0.020798,0.010337,0.018514,0.06174,0.10282,0.038825,0.061275,0.112093,0.106194],[0.565383,0.729395,0.041789,-0.040848,-0.137293,0.016996,0.014686,0.012896,0.060806,0.102274,0.039777,0.061546,0.118358,0.114632],[0.546056,0.70533,0.05016,-0.026297,-0.120248,0.013215,0.019068,0.00731,0.059907,0.101665,0.04084,0.061853,0.124396,0.123094],[0.526234,0.680742,0.05718,-0.012543,-0.103485,0.009479,0.023451,0.001798,0.059048,0.101007,0.042008,0.062207,0.130194,0.13155],[0.505913,0.655695,0.062762,0.000326,-0.087097,0.005813,0.027804,-0.003598,0.058233,0.100311,0.043276,0.062614,0.135743,0.139968],[0.485089,0.630256,0.066816,0.012221,-0.07117,0.002242,0.032097,-0.008835,0.057468,0.099587,0.044639,0.063083,0.141029,0.148318],[0.463757,0.60449,0.069257,0.023054,-0.055796,-0.001209,0.036296,-0.013869,0.056758,0.098847,0.046092,0.063619,0.146043,0.156571],[0.441913,0.578463,0.069991,0.032733,-0.041057,-0.004516,0.040365,-0.018656,0.056104,0.098086,0.047621,0.064218,0.150751,0.164679],[0.419552,0.552241,0.069673,0.041002,-0.026932,-0.007619,0.044082,-0.02305,0.055276,0.096898,0.04901,0.064609,0.154475,0.171874],[0.39667,0.525888,0.068926,0.047665,-0.013659,-0.010436,0.047282,-0.026906,0.054196,0.095135,0.050145,0.064671,0.15687,0.177717],[0.373262,0.499471,0.067781,0.052695,-0.001532,-0.012902,0.049899,-0.030138,0.052906,0.09286,0.051009,0.06442,0.157928,0.18213],[0.349324,0.473056,0.066268,0.056158,0.009222,-0.014965,0.051892,-0.032695,0.051442,0.090135,0.051591,0.063868,0.157658,0.18506],[0.324884,0.446707,0.06442,0.05818,0.01845,-0.016595,0.05324,-0.034544,0.04984,0.087019,0.051878,0.063027,0.156086,0.186474],[0.300158,0.420492,0.062266,0.058924,0.026069,-0.017784,0.053944,-0.03567,0.048124,0.083565,0.051858,0.061907,0.153255,0.186363],[0.275412,0.394474,0.059839,0.058571,0.032065,-0.018543,0.054019,-0.036071,0.04631,0.079825,0.051518,0.060515,0.149225,0.184735],[0.250895,0.36872,0.05717,0.057304,0.036484,-0.018887,0.053492,-0.035771,0.044407,0.075845,0.050849,0.058857,0.144073,0.181622],[0.226831,0.343295,0.053988,0.055295,0.039421,-0.018835,0.052403,-0.034813,0.042419,0.071668,0.049842,0.056941,0.137893,0.177076],[0.203426,0.318266,0.049846,0.052682,0.041006,-0.018412,0.050798,-0.033264,0.040344,0.067335,0.048494,0.054774,0.130798,0.171168],[0.180861,0.293697,0.045006,0.049563,0.041397,-0.017655,0.04873,-0.031205,0.038177,0.062881,0.046805,0.052364,0.122915,0.163992],[0.1593,0.269654,0.039736,0.04602,0.040758,-0.016608,0.046255,-0.028735,0.035914,0.058342,0.044783,0.049722,0.114382,0.155658],[0.138883,0.246204,0.034282,0.042133,0.03926,-0.015322,0.043433,-0.025961,0.033549,0.053748,0.042441,0.046862,0.105344,0.146295],[0.119728,0.223411,0.028865,0.037986,0.037063,-0.013856,0.040326,-0.022995,0.031083,0.04913,0.039799,0.043799,0.095951,0.136048],[0.101935,0.201341,0.02367,0.033674,0.034323,-0.012273,0.036997,-0.019948,0.02852,0.044515,0.036888,0.040555,0.086354,0.125077],[0.085579,0.18006,0.018852,0.0293,0.031184,-0.010633,0.03351,-0.016925,0.02587,0.039932,0.033744,0.037155,0.076699,0.113555],[0.070717,0.159633,0.014526,0.024972,0.027779,-0.008996,0.029929,-0.014021,0.023151,0.03541,0.030414,0.033628,0.067131,0.101666],[0.057383,0.140126,0.010773,0.020795,0.024233,-0.007419,0.026318,-0.011318,0.020389,0.030979,0.026955,0.030012,0.057789,0.089601],[0.04559,0.121605,0.007633,0.01687,0.020661,-0.005947,0.022741,-0.008879,0.017619,0.026674,0.023428,0.026348,0.048808,0.077561],[0.035329,0.104135,0.005114,0.013282,0.017169,-0.004618,0.019256,-0.006749,0.014885,0.022533,0.019905,0.022685,0.040314,0.065751],[0.026571,0.087782,0.003192,0.010101,0.013852,-0.00346,0.015922,-0.004951,0.012237,0.018597,0.016462,0.019079,0.032428,0.054376],[0.019265,0.072612,0.001812,0.007373,0.010792,-0.002486,0.012794,-0.00349,0.00973,0.014914,0.013179,0.015592,0.025259,0.04364],[0.01334,0.05869,0.0009,0.005122,0.00806,-0.001702,0.00992,-0.002346,0.007423,0.011533,0.010134,0.01229,0.018904,0.033741],[0.008702,0.046081,0.000362,0.003346,0.005706,-0.001098,0.007346,-0.001489,0.005371,0.008505,0.007403,0.009242,0.013441,0.024861],[0.005237,0.034852,0.000098,0.002017,0.003764,-0.000656,0.00511,-0.000876,0.003622,0.00588,0.00505,0.00652,0.008921,0.017166],[0.002808,0.025068,0.000008,0.001089,0.002247,-0.000354,0.003247,-0.000464,0.002211,0.003702,0.003126,0.004194,0.005369,0.010794],[0.001259,0.016795,0,0.000498,0.001149,-0.000163,0.001785,-0.000209,0.001155,0.002009,0.001661,0.002327,0.002771,0.00585],[0.000411,0.010098,0,0.000169,0.000442,-0.000056,0.000746,-0.00007,0.000454,0.000825,0.000666,0.000979,0.001077,0.002401],[0.000065,0.005043,0,0.000027,0.00008,-0.000009,0.000149,-0.000011,0.000084,0.000161,0.000126,0.000196,0.000198,0.000469],[0,0.001695,0,0,0,0,0,0,0,0,0,0,0,0],[0,0.00012,0,0,0,0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0,0,0,0,0,0]]
+var flight_quill:=.0
+var flight_wrist:=.0
+var flight_curl:=.0
+var flight_locks:=.0
+var flight_train:=.0
+var flight_dock:=.0
+var flight_tip:=.0
+
+func _flight_sample(t:float)->PackedFloat32Array:
+	var f:=clampf(t*FLIGHT_HZ,0.,float(FLIGHT_KEYS.size()-1))
+	var k:=mini(floori(f),FLIGHT_KEYS.size()-2)
+	var a:Array=FLIGHT_KEYS[k]
+	var b:Array=FLIGHT_KEYS[k+1]
+	var vals:=PackedFloat32Array()
+	for i in range(a.size()):
+		vals.append(lerpf(float(a[i]),float(b[i]),f-k))
+	return vals
+
+func _ascend(t: float) -> void:
+	step=_drive((t-.045)/.208)*(1.-_drive((t-1.604)/.275))
+	if t>=.046 and t<1.858:
+		if t<.100 or t>=1.776:pose="brace"
+		elif t<.157 or t>=1.693:pose="bend"
+		elif t<.248 or t>=1.594:pose="settle"
+		elif t<.331 or t>=1.485:pose="ascent"
+		else:pose="apex"
+	var z:=_flight_sample(t)
+	lift=z[0]
+	var push:=_window(t,.024,.107,.135,.224)
+	var fan:=_drive((t-.244)/.198)*(1.-_drive((t-1.39)/.212))
+	var wing_press:=_window(t,.187,.263,.327,.461)
+	var brake:=_window(t,1.329,1.473,1.519,1.635)
+	# Maximum forward reach follows the vertical turning point. The boot
+	# contact follows the same X curve as the body through both cel changes.
+	belly.x+=(98.*step+120.*z[1])*(.67 if party else 1.)
+	var foot:=smoothstep(.247,.474,t)*(1.-smoothstep(1.365,1.594,t))
+	support_x=belly.x+lerpf(8.,-74.,foot)*size_k
+	_plant()
+	lean=.046*push-.028*fan+z[5]
+	neck=.077*push-.048*fan+z[6]
+	fire=_window(t,.311,.469,1.266,1.548)
+	wing_angle=.092+.414*fan-.574*wing_press+.148*brake+z[2]
+	length_k=.416+.214*fan
+	arm_open=-.046*fan+.51*_window(t,.305,.33,.34,.462)+.48*_window(t,1.32,1.463,1.47,1.55)+z[7]
+	feathers=-.24*wing_press+.10*brake+.48*(z[3]-z[2])
+	cloth_drag=.052*_window(t,.188,.364,.417,.61)-.045*_window(t,1.36,1.538,1.606,1.733)+z[10]
+	flight_wrist=z[3]-z[2]
+	flight_quill=z[4]-z[3]
+	flight_curl=z[8]-z[10]
+	flight_locks=z[9]-z[8]
+	flight_train=z[11]-z[10]
+	flight_dock=z[12]
+	flight_tip=z[13]
+
+# Precompute UVs and topology once per model, retaining separate pivots
+# for the cuff, wrist, folded torso and membrane attachment.
+func _mesh(id: String,n: int,m: int) -> void:
+	var box: Array=PARTS[id]
+	var uv:=PackedVector2Array()
+	var bind_points:=PackedVector2Array()
+	var ix:=PackedInt32Array()
+	var extent:=Vector2(box[6],box[7])
+	var corner:=Vector2(box[4],box[5])
+	var dims:=Vector2(box[2],box[3])
+	for j in range(m+1):
+		for i in range(n+1):
+			var f:=Vector2(float(i)/n,float(j)/m)
+			bind_points.append(_horn_joint(id,corner+extent*f))
+			uv.append((Vector2(box[0],box[1])+dims*f)/ATLAS.get_size())
+			if j<m and i<n:
+				var k:=j*(n+1)+i
+				ix.append_array(PackedInt32Array([k,k+1,k+n+2,k,k+n+2,k+n+1]))
+	meshes[id]=[bind_points,uv,ix]
+
+func _submit(id: String,points: PackedVector2Array,c: Color) -> void:
+	var geo:Array=meshes[id]
+	RenderingServer.canvas_item_add_triangle_array(get_canvas_item(),geo[2],points,PackedColorArray([c]),geo[1],PackedInt32Array(),PackedFloat32Array(),ATLAS.get_rid())
+
+func _part(id: String,basis: Transform2D,tint: Color=Color.WHITE) -> void:
+	var b:Array=PARTS[id]
+	draw_set_transform_matrix(basis)
+	draw_texture_rect_region(ATLAS,Rect2(b[4],b[5],b[6],b[7]),Rect2(b[0],b[1],b[2],b[3]),tint,false,true)
+	draw_set_transform(Vector2.ZERO)
+
+func _glow(p: Vector2,axes: Vector2,c: Color,a: float) -> void:
+	if a<.005:return
+	draw_texture_rect(halo,Rect2(p-axes,axes*2.),false,Color(c,clampf(a,.0,1.)))
+
+# A spline in the Blender seat's coordinates. Under the elbow the root
+# follows the belt. Above the rail the same guide as the rigid prop is
+# used, with all lateral sway delayed until the spine clears the side.
+var tail_path:=PackedVector2Array()
+func _tail() -> void:
+	var rest:PackedVector2Array=meshes.tail[0]
+	var out:=PackedVector2Array()
+	var joints:=PackedVector2Array()
+	var normals:=PackedVector2Array()
+	var seat_xf:=_chair_xf()
+	var hip:=belly+Vector2(-53.,30.)*size_k
+	var first:=seat_xf*Vector2(TAIL_GUIDE[0][0],TAIL_GUIDE[0][1])
+	var depart:=smoothstep(.04,.948,step)
+	var prev_fly:=Vector2.ZERO
+	var trail:=Vector2.ZERO
+	for j in range(97):
+		var t:=j/96.
+		var row:Array=TAIL_GUIDE[j]
+		var q:=Vector2(row[0],row[1])
+		# The largest possible displacement is less than the measured
+		# margin stored at this station, even on an empowered card.
+		var beat:=clock*1.985-4.1*t
+		q+=Vector2(.63*sin(beat)-.20,.50*cos(beat+.6))*float(row[4])
+		var base:=seat_xf*q+(hip-first)*(1.-smoothstep(.0,.136,t))
+		# On standing the tail follows through in front of the receding
+		# chair. Keep the full tail attached during the change of cel.
+		var fly:=Vector2(-291.*sin(t*2.53),389.*t+43.*t*t)
+		fly+=Vector2(27.*sin(clock*2.27-3.9*t),36.*sin(clock*1.75-4.8*t))*t*t
+		fly.x+=(.3+.7*lift)*68.*t*t
+		fly.y-=48.*smoothstep(.79,1.,t)
+		# Use the same physical shortening for every airborne cel. Apply
+		# it about the hip after adding follow-through to preserve the root.
+		if depart>.0 and action=="big_bang":
+			var tilt:=lerpf(flight_dock,flight_tip,smoothstep(.115,.90,t))*smoothstep(.0,.37,t)
+			trail+=(fly-prev_fly).rotated(tilt)
+			prev_fly=fly
+			fly=trail
+		joints.append(base.lerp(hip+fly*TAIL_RATIO,depart))
+	for j in range(97):
+		var d:=joints[mini(j+1,96)]-joints[maxi(0,j-1)]
+		normals.append(Vector2(d.y,-d.x).normalized())
+	for k in range(rest.size()):
+		var j:=96-k%97
+		var row:Array=TAIL_GUIDE[j]
+		var width:float=float(row[3])*(1.+.19*depart)
+		out.append(joints[j]+normals[j]*((rest[k].y-float(row[2]))*width))
+	tail_path=joints
+	_submit("tail",out,Color(.941,.917,1.))
+
+func _wing(side: float) -> void:
+	# The wrist follows the shoulder; the fingers bank about the wrist.
+	# Project the two hinges and the membrane camber from 3D.
+	var rest:PackedVector2Array=meshes.wing[0]
+	var result:=PackedVector2Array()
+	var scale_w:=length_k*(.91 if side>0. else 1.)
+	var socket:=belly+Vector2(42.*side-24.+31.*lean,-78.)*size_k
+	var stroke:=wing_angle+.061*side
+	var beat:=action=="big_bang" and step>.0
+	if beat:socket+=(Vector2(42.*side-24.,-78.).rotated(lean)-Vector2(42.*side-24.+31.*lean,-78.))*size_k
+	var sweep:=.34+.27*side*lean+.41*feathers+.012*sin(clock*2.31)-.18*flight_wrist
+	var folded:=1.-smoothstep(.0,.813,step)
+	stroke-=.946*folded
+	sweep+=.293*folded
+	scale_w*=1.-.286*folded
+	var pivot:=Vector3(127.*side,-277.,0.)
+	var root_axis:=Basis(Vector3.BACK,side*(.53-.183*stroke))*Basis(Vector3.UP,-side*sweep)
+	var elbow_axis:=Basis(Vector3.BACK,-side*(.137+.81*(stroke+flight_wrist)+.143*lift))*Basis(Vector3.UP,-side*(sweep*.75+.18*feathers))
+	for p in rest:
+		var span:=clampf(-p.x/794.,0.,1.)
+		var phalanx:=smoothstep(.106,.49,span)
+		var v:=Vector3(-p.x*side,p.y,57.*sin(PI*span)+p.y*.15*feathers)
+		var q:Vector3=(root_axis*v).lerp(root_axis*pivot+elbow_axis*(v-pivot),phalanx)
+		if beat and span>.48:
+			var end_joint:=Vector3(398.*side,-142.,31.)
+			var tip_angle:=-side*flight_quill*.96
+			var distal:=Basis(Vector3.BACK,tip_angle)*Basis(Vector3.UP,-.24*tip_angle)
+			var bend:=elbow_axis*(distal*(v-end_joint)-(v-end_joint))
+			q+=bend*smoothstep(.48,.81,span)
+		var projection:=1880./(1880.+q.z*scale_w)
+		result.append(socket+Vector2(q.x,q.y)*scale_w*projection)
+	_submit("wing",result,Color(.976,.959,1.) if side>0. else Color.WHITE)
+
+# Only the open flight cel needs these joints. At the hand and temple
+# the bone angles are uniform. Across the overlap they taper gradually
+# into the hair mass so neighbouring vertices cannot swap sides.
+func _apex_point(p:Vector2, wind:float, silk:float)->Vector2:
+	var x:=absf(p.x)
+	var face:=(1.-smoothstep(-167.,-112.,p.y))*(1.-smoothstep(128.,228.,x))
+	var turn:=1.-smoothstep(-64.,186.,p.y)
+	var distal:=smoothstep(83.,209.,x)*smoothstep(-257.,-151.,p.y)
+	var arm:=1.-smoothstep(-87.,248.,p.y)
+	var locks:=smoothstep(72.,275.,-p.x)*(1.-arm)*(1.-smoothstep(148.,348.,p.y))
+	var hem:=.78*smoothstep(97.,471.,p.y)*smoothstep(82.,270.,x)
+	var curls:=wind+flight_locks*smoothstep(136.,337.,-p.x)
+	var ends:=silk+flight_train*smoothstep(94.,356.,p.y)
+	# Limit the last part of the shoulder's closing rotation while the
+	# full-length arms are on screen. Value and speed are continuous.
+	var excess:=maxf(.0,arm_open-.08)
+	var shoulder_angle:=minf(.08,arm_open)+excess/(1.+2.9*excess)
+	var rotation_at_shoulder:=shoulder_angle*signf(p.x)*distal*arm+curls*locks
+	var pivot:=Vector2(102.*signf(p.x),-103.)
+	var neck_joint:=Vector2(.0,-131.)
+	var q:=neck_joint+(p-neck_joint).rotated(neck*face)
+	q=pivot+(q-pivot).rotated(rotation_at_shoulder)
+	# The skirt and chest meet on the belt. The centre pleat, leading
+	# knee, ankle and boot stay on the fixed support path.
+	return q.rotated(lean*turn+ends*hem)
+
+func _actor() -> void:
+	var rest:PackedVector2Array=meshes[pose][0]
+	var result:=PackedVector2Array()
+	var neck_y:float=-149. if pose in ["seat","brace","gather","bend"] else -131.
+	var head_pivot:=Vector2(0.,neck_y)
+	var chest:=Transform2D(lean,Vector2.ZERO)
+	var skull:=Transform2D(neck,Vector2.ZERO)
+	var ends:=cloth_drag+.005*sin(clock*2.35-.71)
+	var airborne:=pose in ["open","apex","ascent"]
+	var hair:=sin(clock*2.26-.9)*.013+(cloth_drag+flight_curl)*.95+lean*.18
+	var rim:=Color(1.+.056*fire,1.+.032*fire,1.+.102*fire)
+	for p in rest:
+		if pose=="apex":
+			result.append(belly+_apex_point(p,hair,ends)*size_k)
+			continue
+		var chest_w:=1.-smoothstep(-110.,-5. if pose=="seat" else 54.,p.y)
+		var head_w:=(1.-smoothstep(neck_y-32.,neck_y+15.,p.y))*(1.-smoothstep(77.,127.,absf(p.x)))
+		var hair_w:=smoothstep(92.,211.,-p.x)*(1.-smoothstep(122.,245.,p.y))
+		var skirt_w:=smoothstep(61.,406.,p.y)*smoothstep(76.,215.,absf(p.x))
+		if pose=="seat" and p.x>0.:skirt_w=.0
+		var q:=p
+		if head_w>.0:q=q.lerp(head_pivot+skull*(p-head_pivot),head_w)
+		if skirt_w>.0:q=q.lerp(p.rotated(ends),skirt_w)
+		if hair_w>.0:q=q.lerp(p.rotated(hair),hair_w)
+		if airborne and absf(p.x)>97. and p.y<55.:
+			var sign_x:=signf(p.x)
+			var shoulder:=Vector2(sign_x*90.,-99.)
+			var arm_w:=smoothstep(97.,200.,absf(p.x))*(1.-smoothstep(-1.,55.,p.y))
+			var spread:=arm_open
+			q=q.lerp(shoulder+(q-shoulder).rotated(spread*sign_x),arm_w)
+		q=q.lerp(chest*q,chest_w)
+		result.append(belly+q*size_k)
+	if pose=="seat":_seat_back(rim)
+	_submit(pose,result,rim)
+	if pose=="seat":
+		_part(mount[1],_chair_xf())
+		_seat_front(rim)
+
+func _crystal(center: Vector2,energy: float) -> void:
+	var f:=1.-smoothstep(.102,.39,age)
+	var r:=(19.+6.*sin(clock*7.2)+11.*f)*energy
+	if r<3.:return
+	var axis:=Vector2.RIGHT.rotated(clock*2.3)
+	_glow(center,Vector2.ONE*r*3.7,ICE,energy*.94)
+	for i in range(4):
+		var q:=Vector2.from_angle(i*PI*.5+age*3.8)
+		var v:=Vector2(q.x*r*.68,q.y*r*.29)
+		var u:=Vector2(-q.y*r*.68,q.x*r*.29)
+		var tint:=ICE if q.x>.0 else IRIS
+		for side in [-1.,1.]:
+			var tip:=Vector2(0.,r*side)
+			if absf((u-v).cross(tip-v))>1.:
+				draw_colored_polygon(PackedVector2Array([center+v,center+u,center+tip]),Color(tint if side<0 else IVORY,.83*energy))
+	for i in range(6):
+		var seed:=float(i)*2.399963
+		var q:=center+axis.rotated(seed)*(28.+39.*f+12.*sin(i+age*3.))
+		draw_circle(q,1.45+i%3,Color(ICE,energy*.93))
+		_glow(q,Vector2.ONE*18.,ICE,energy*.71)
+
+func _draw() -> void:
+	if not hidden_source:return
+	# A soft shadow remains on the floor. The single luminous ring is
+	# supplied by the director, using the current boot contact above.
+	var floor_center:=Vector2(support_x,-17.)
+	_glow(floor_center,Vector2(243.,33.),Color("180f34"),.72-.38*lift)
+	_part(mount[0],_chair_xf(),Color(1.-.23*step,1.-.24*step,1.,1.-.47*step-.21*lift))
+	_tail()
+	_wing(1.)
+	_wing(-1.)
+	_actor()
+
+const SCORE := {"collision_course":["arc",0.11,0.246,0.48,0.84,0.96,-0.035],"comet":["arc",0.096,0.23,0.44,0.81,1,0.09],"strike_regent":["arc",0.055,0.149,0.227,0.447,0.64,-0.13],"kingly_kick":["arc",0.083,0.216,0.44,0.76,0.96,-0.5],"solar_strike":["arc",0.104,0.239,0.42,0.83,0.94,0.1],"shining_strike":["arc",0.092,0.204,0.43,0.69,0.82,-0.16],"sovereign_blade":["arc",0.15,0.311,0.58,1.04,1,0.24],"photon_cut":["arc",0.09,0.191,0.36,0.64,0.91,-0.1],"make_it_so":["arc",0.175,0.33,0.56,0.95,0.85,-0.4],"patter":["arc",0.099,0.209,0.455,0.83,0.57,-0.23],"meteor_shower":["fall",0.159,0.306,0.57,0.96,0.81,0.18],"falling_star":["fall",0.11,0.249,0.421,0.754,0.91,0.1],"minion_dive_bomb":["fall",0.153,0.27,0.47,0.86,0.77,0.02],"knockout_blow":["fall",0.126,0.213,0.425,0.78,0.89,0.3],"celestial_might":["fall",0.12,0.226,0.447,0.841,0.98,0.095],"heirloom_hammer":["fall",0.133,0.27,0.48,0.83,0.95,0.16],"beat_into_shape":["fall",0.098,0.198,0.42,0.75,0.825,0.28],"refine_blade":["fall",0.17,0.44,0.69,0.98,0.72,0.24],"crash_landing":["fall",0.174,0.383,0.67,0.97,0.942,0.36],"crush_under":["fall",0.33,0.667,0.923,1.391,1,0.25],"hegemony":["fall",0.113,0.229,0.49,0.773,0.83,0.255],"hammer_time":["fall",0.28,0.45,0.71,1.045,0.86,0.16],"plot":["fall",0.18,0.37,0.51,0.86,0.62,0.06],"gamma_blast":["press",0.113,0.234,0.55,0.925,1,-0.155],"minion_strike":["press",0.071,0.183,0.338,0.661,0.7,-0.025],"kingly_punch":["press",0.102,0.19,0.384,0.711,0.86,0.02],"crescent_spear":["press",0.141,0.251,0.492,0.832,0.978,-0.31],"constellation":["gift",0.19,0.39,0.76,1.14,0.85,-0.14],"largesse":["gift",0.242,0.493,0.77,1.159,0.9,0.13],"supermassive":["gather",0.12,0.323,0.517,0.9,0.925,-0.046],"dying_star":["gather",0.112,0.239,0.509,0.954,1,0.064],"wrought_in_war":["gather",0.12,0.35,0.59,0.863,0.73,0.03],"summon_forth":["gather",0.22,0.489,0.719,1.085,0.865,0.02],"the_smith":["gather",0.235,0.431,0.721,1.21,0.84,0.15],"convergence":["gather",0.194,0.55,0.747,1.075,0.9,0.09],"gather_light":["gather",0.186,0.581,0.83,1.27,0.74,-0.12],"know_thy_place":["gather",0.148,0.369,0.71,1.105,0.93,-0.17],"tyranny":["gather",0.185,0.445,0.678,1.114,0.68,0.035],"the_sealed_throne":["throne",0.218,0.622,0.97,1.556,1,0],"black_hole":["well",0.336,1.29,1.458,1.89,1,0],"venerate":["lift",0.146,0.389,0.676,0.993,0.75,0.065],"radiate":["lift",0.18,0.356,0.737,1.21,0.998,-0.342],"spoils_of_battle":["lift",0.205,0.523,0.81,1.133,0.86,0.11],"furnace":["lift",0.167,0.344,0.583,0.88,0.762,-0.18],"child_of_the_stars":["lift",0.301,0.764,1.24,1.78,0.85,0.1],"terraforming":["lift",0.283,0.814,1.073,1.47,0.93,-0.06],"manifest_authority":["lift",0.211,0.565,0.94,1.297,0.77,-0.03],"royalties":["lift",0.226,0.49,0.804,1.24,0.81,0.22],"hidden_cache":["lift",0.124,0.416,0.69,1.074,0.803,0.025],"genesis":["lift",0.356,0.816,1.352,1.814,0.99,-0.132],"pillar_of_creation":["lift",0.368,0.758,1.155,1.586,0.904,-0.23],"bundle_of_joy":["lift",0.176,0.413,0.7,1.12,0.834,-0.086],"glow":["sun",0.18,0.923,1.322,1.877,1,0],"defend_regent":["guard",0.043,0.157,0.317,0.546,0.84,0.07],"minion_sacrifice":["guard",0.129,0.285,0.595,0.937,0.94,0.185],"bulwark":["guard",0.16,0.354,0.653,1.012,0.94,0.05],"cloak_of_stars":["guard",0.136,0.41,0.73,1.078,0.86,-0.025],"particle_wall":["guard",0.145,0.316,0.575,0.99,0.92,0.24],"neutron_aegis":["guard",0.104,0.297,0.708,1.069,0.86,0.086],"glitterstream":["guard",0.168,0.416,0.834,1.211,0.834,0.173],"i_am_invincible":["guard",0.215,0.538,0.874,1.303,1,-0.126],"parry":["parry",0.252,0.455,0.709,1.147,1,0],"seven_stars":["guide",0.117,0.282,0.656,1.09,0.885,-0.127],"begone":["guide",0.116,0.276,0.461,0.84,0.79,0.34],"charge":["guide",0.16,0.37,0.57,0.856,0.814,0.285],"guards":["guide",0.184,0.428,0.719,0.964,0.748,0.105],"astral_pulse":["guide",0.115,0.284,0.619,0.883,0.92,0.062],"seeking_edge":["guide",0.239,0.507,0.865,1.314,0.89,-0.135],"sword_sage":["guide",0.244,0.546,0.983,1.435,0.945,-0.23],"reflect":["guide",0.194,0.503,0.811,1.195,0.745,0.115],"bombardment":["guide",0.237,0.46,0.694,1.07,0.926,-0.24],"guiding_star":["guide",0.127,0.236,0.542,0.83,0.832,-0.12],"alignment":["guide",0.212,0.518,0.78,1.17,0.8,0.05],"glimmer":["guide",0.157,0.347,0.576,0.891,0.6,0.3],"spectrum_shift":["guide",0.218,0.54,0.844,1.164,0.82,0.01],"conqueror":["guide",0.173,0.421,0.743,1.19,0.941,-0.235],"royal_gamble":["guide",0.125,0.266,0.623,1.02,0.751,-0.024],"quasar":["guide",0.114,0.246,0.45,0.798,0.91,-0.08],"resonance":["guide",0.15,0.276,0.56,0.928,0.694,0.084],"foregone_conclusion":["guide",0.183,0.453,0.793,1.16,0.77,0.152],"decisions_decisions":["guide",0.164,0.391,0.681,0.991,0.681,0.212],"orbit":["guide",0.245,0.634,0.892,1.406,0.917,0.041],"arsenal":["guide",0.248,0.573,0.884,1.249,0.954,-0.078],"tutor":["guide",0.189,0.523,0.781,1.132,0.77,0.125],"cosmic_indifference":["look",0.132,0.355,0.843,1.297,0.66,0.6],"pale_blue_dot":["look",0.24,0.784,1.267,1.691,0.73,-1],"monarchs_gaze":["look",0.072,0.304,1.155,1.766,1,1],"monologue":["look",0.2,0.53,1.071,1.637,0.756,-0.61],"prophesize":["look",0.214,0.632,0.987,1.322,0.795,0.875],"void_form":["look",0.162,0.576,1.03,1.551,0.99,-0.431]}
+# Joint offsets are in the seat's bind space, independently evaluated each tick.
+# The five R6 sequences never enter a new path. An instantaneous follow-up
+# cannot steal a channel from the card whose animation is in progress.
+const REPEATED := ["radiate","seven_stars"]
+var ready_pose:=""
+var live_key:=""
+var attention:=.0
+var carry:=.0
+var shoulder_shift:=.0
+var elbow_shift:=.0
+var hand_shift:=.0
+var hem_shift:=.0
+var foreshorten:=.0
+var finger_mix:=.0
+var fingers_closed:=.0
+var pinch:=.0
+var point_index:=.0
+var eyelid:=.0
+var glint:=.0
+var sunlight:=.0
+var gravity:=.0
+
+func observe_aim(id:String,dt:float) -> void:
+	if not hidden_source or action!="" or intent>.0:
+		ready_pose=""
+		attention=.0
+		return
+	if SCORE.has(id):
+		if id!=ready_pose:attention=.0
+		ready_pose=id
+		attention=move_toward(attention,1.,dt*4.7)
+	else:
+		attention=move_toward(attention,.0,dt*5.5)
+		if attention<.001:ready_pose=""
+
+func _play_started(id:String)->void:
+	carry=attention if id==ready_pose else .0
+	attention=.0
+	ready_pose=""
+	live_key=id if SCORE.has(id) else ""
+	if tracing and live_key!="":print("SEAT begin ",id," ",SCORE[id][0]," prep=",carry)
+
+func _finish_gesture(id:String,key:int)->void:
+	if id!=action or id not in REPEATED or (key!=0 and card_key!=0 and key!=card_key):return
+	if stop<.0:
+		var m:Array=SCORE[id]
+		stop=maxf(float(m[3]),age+.18)+float(m[4])-float(m[3])
+
+func _gesture_end()->float:
+	if CONTACT.has(action) and action not in REPEATED:return float(CONTACT[action])
+	if action in REPEATED:return stop if stop>=.0 else 12.
+	return float(SCORE[action][4])
+
+func _gesture()->void:
+	shoulder_shift=.0
+	elbow_shift=.0
+	hand_shift=.0
+	hem_shift=.0
+	foreshorten=.0
+	finger_mix=.0
+	fingers_closed=.0
+	pinch=.0
+	point_index=.0
+	eyelid=.0
+	glint=.0
+	sunlight=.0
+	gravity=.0
+	if action=="":
+		if ready_pose!="":
+			var intent_w:=smoothstep(.0,1.,attention)
+			neck+=.024*intent_w
+			lean+=.017*intent_w
+			if SCORE[ready_pose][0] not in ["gift","lift","sun","look","throne"]:
+				elbow_shift=-.19*intent_w
+				hem_shift=-.04*intent_w
+		return
+	if action!=live_key or not SCORE.has(action):return
+	var spec:Array=SCORE[action]
+	var path:=String(spec[0])
+	var a:=float(spec[1])
+	var b:=float(spec[2])
+	var c:=float(spec[3])
+	var d:=float(spec[4])
+	var k:=float(spec[5])
+	var style:=float(spec[6])
+	var t:=age
+	if action in REPEATED:
+		c=_gesture_end()-(d-c)
+		d=_gesture_end()
+	var back:=1.-smoothstep(c,d,t)
+	var up:=smoothstep(.0,a,t)*back
+	var beat:=smoothstep(a,b,t)*back
+	var floating:=_window(t,a+.019,b+.079,b+.102,maxf(b+.18,minf(d,b+.372)))
+	var trailing:=_window(t,c,c+.115,c+.119,d+.014)
+	var start_w:=smoothstep(.0,1.,carry)*(1.-smoothstep(.0,a,t))
+	var focus:=smoothstep(.0,minf(.136,a),t)*back+start_w
+	var breathe:=1.-_window(t,.0,minf(.103,a),c,d)
+	belly.y-=1.85*sin(2.25*clock)*breathe
+	lean=.004*sin(2.25*clock)*breathe+.016*focus
+	neck=.008*sin(2.25*clock-.7)*breathe+.025*focus
+	wing_angle+=.024*sin(clock*2.25-.48)*breathe+.015*up
+	cloth_drag=.012*floating-.007*trailing
+	if path not in ["gift","lift","sun","look","throne"]:elbow_shift=-.19*start_w
+	if CONTACT.has(action):
+		_contact_motion(start_w,breathe)
+		return
+	match path:
+		"well":
+			# The existing lens reaches full size at .32 and contracts
+			# from .78 to 1.54. Close the thumb and index during that fall.
+			var close:=smoothstep(.814,1.271,t)*back
+			var palm:=smoothstep(.035,.356,t)*back
+			shoulder_shift=.042*palm-.151*close
+			elbow_shift+=-1.101*palm+.197*close
+			foreshorten=.50*palm+.291*close
+			hand_shift=-.061*palm+.128*close
+			hem_shift=-.235*palm+.142*close-.12*_window(t,1.09,1.31,1.33,1.56)
+			finger_mix=palm
+			fingers_closed=.075*palm+.85*close
+			pinch=close
+			gravity=_window(t,.171,.364,1.136,1.436)
+			neck+=-.093*palm+.104*close
+			lean+=.026*palm-.036*close
+			feathers=.037*palm-.043*close
+			cloth_drag=.014*_window(t,.233,.415,.462,.75)-.016*_window(t,1.161,1.353,1.409,1.699)
+		"sun","lift","gift":
+			var rise:=smoothstep(.025,b,t)*back
+			var open:=smoothstep(.0,minf(b,.353),t)*back
+			channel_u=clampf(.42*open+.58*rise,.0,1.)
+			reach=.071+(-.51+style)*rise
+			wrist=-.035+(.33-.68*style)*rise
+			neck-=.14*rise
+			lean-=.037*rise
+			wing_angle+=.043*rise
+			feathers=-.025*floating
+			if path=="sun":
+				var light_rise:=smoothstep(.101,.785,t)*back
+				channel_u=.42*open+.58*light_rise
+				reach=.071-.612*light_rise
+				wrist=-.035+.46*light_rise
+				sunlight=_window(t,.189,.866,1.556,2.048)
+				neck-=.031*light_rise
+				wing_angle+=.077*light_rise
+				cloth_drag=-.021*_window(t,.28,.779,.88,1.416)
+			elif path=="gift":
+				reach+=.495*beat
+				wrist-=.235*beat
+				lean+=.099*beat
+				neck+=.073*beat
+			else:
+				channel_u*=.59+.41*k
+				if action=="child_of_the_stars":
+					neck+=.152*open-.109*beat
+					reach+=.237*open
+				elif action=="radiate":
+					reach-=.026*beat
+					wrist-=.315*beat
+				elif action=="manifest_authority":
+					eyelid=.69*up*(1.-beat)
+					neck+=.144*up-.148*beat
+				elif action in ["bundle_of_joy","furnace"]:
+					wrist+=.149*up-.221*beat
+				elif action=="pillar_of_creation":wing_angle+=.116*beat
+		"look":
+			# Do not release either arm. A small change in the eyelid and
+			# chin precedes the much larger eye in the clouds.
+			var lower:=smoothstep(.016,b,t)*back
+			neck+=.128*lower*style
+			lean+=.025*beat
+			eyelid=.85*lower*k
+			wing_angle-=.046*beat
+			if action=="monarchs_gaze":
+				eyelid=.67*_window(t,.017,.147,.235,.51)+.37*lower
+				glint=_window(t,.164,.317,.609,1.193)
+				neck+=.023*up-.022*beat
+				cloth_drag=.0
+			elif action=="pale_blue_dot":eyelid=.46*(up-beat)
+			elif action=="void_form":
+				wing_angle+=.209*beat
+				length_k+=.077*beat
+				eyelid=.95*up-.84*beat
+			elif action=="monologue":
+				neck+=.039*sin(5.*t)*up
+				eyelid*=.39
+			elif action=="prophesize":
+				neck-=.154*beat
+				eyelid=.55*(up-beat)
+		"throne":
+			neck+=.081*up-.197*beat
+			lean-=.064*beat
+			eyelid=.76*(up-beat)
+			wing_angle+=.243*beat-.086*up
+			length_k+=.105*beat
+			feathers=.134*floating
+			hem_shift+=.083*beat
+			cloth_drag=-.037*floating
+		"arc":
+			var sweep:=beat*k
+			shoulder_shift+=.013*up-.604*sweep
+			elbow_shift+=-1.048*up*k+(.705+style)*sweep
+			hand_shift+=-.20*up+.297*beat
+			foreshorten+=.824*(up-beat)*k
+			hem_shift+=-.214*up+.296*sweep-.173*floating+.104*trailing
+			lean+=.046*sweep
+			neck-=.037*sweep
+			cloth_drag=.024*floating-.014*trailing
+			if action=="kingly_kick":
+				elbow_shift+=.6*(up-beat)-.286*beat
+				neck-=.088*beat
+			if action=="make_it_so":
+				elbow_shift+=.322*up-.224*beat
+				hand_shift+=.148*up-.31*beat
+				finger_mix=up
+				point_index=up
+			if action=="shining_strike" or action=="patter":hand_shift+=.28*(up-beat)-.15*beat
+		"fall":
+			shoulder_shift=.058*up-.479*beat*k
+			elbow_shift+=-1.176*up*k+(.693+style)*beat*k
+			hand_shift=-.062*up+.304*beat
+			foreshorten=.52*up-.243*beat
+			hem_shift=-.266*up+.327*beat-.132*floating
+			neck+=-.089*up+.109*beat
+			lean+=.061*beat
+			if action in ["heirloom_hammer","beat_into_shape","hammer_time","knockout_blow"]:
+				finger_mix=up
+				fingers_closed=up
+			elif action in ["falling_star","celestial_might","minion_dive_bomb","plot","meteor_shower"]:
+				finger_mix=up
+				point_index=up
+			if action=="crush_under":
+				wing_angle+=.115*up-.17*beat
+				lean+=.043*beat
+				cloth_drag=.031*floating
+		"press":
+			shoulder_shift=.079*up-.932*beat*k
+			elbow_shift+=(-.76+style)*up+.181*beat
+			hand_shift=.088*up-.047*beat
+			foreshorten=.875*(up-beat)
+			hem_shift=-.175*up+.172*beat-.126*floating
+			lean+=.079*beat*k
+			if action=="kingly_punch":
+				finger_mix=up
+				fingers_closed=up
+			if action=="minion_strike":
+				finger_mix=up
+				point_index=up
+		"gather":
+			shoulder_shift=.021*up-.535*(up-beat)*k
+			elbow_shift+=(-.773+style)*up-.128*beat
+			hand_shift=.107*up-.154*beat
+			foreshorten=.196*up+.728*beat*k
+			hem_shift=-.111*up-.156*beat+.125*floating
+			finger_mix=up
+			fingers_closed=.063*up+.937*beat
+			lean+=.065*(up-beat)-.031*beat
+			neck+=.057*beat
+			if action=="know_thy_place":
+				_claw_reach(up,beat)
+				neck+=.049*beat
+			elif action=="dying_star" or action=="tyranny":
+				fingers_closed=up-beat
+				hand_shift+=.183*beat
+			elif action=="summon_forth":
+				point_index=up-beat
+				hand_shift+=.133*up
+		"guard","parry":
+			var lift_arm:=up*.42+beat*.58
+			var recoil:=_window(t,b,b+.065,b+.073,b+.184)
+			shoulder_shift=-.36*lift_arm+.125*recoil
+			elbow_shift+=(-1.27+style)*lift_arm
+			hand_shift=-.265*lift_arm+.115*recoil
+			foreshorten=.272*lift_arm
+			hem_shift=-.21*lift_arm+.086*floating
+			lean-=.054*lift_arm
+			if path=="parry":
+				var meet:=smoothstep(.22,.443,t)*back
+				var yield_w:=_window(t,.431,.521,.555,.708)
+				var turn_out:=smoothstep(.549,.759,t)*back
+				shoulder_shift=-.427*meet+.259*yield_w-.152*turn_out
+				# The sword takes the blow once. The hand follows the blade
+				# from below; the generic upright guard does not stack here.
+				elbow_shift=.062*up-.907*meet+.162*yield_w-.201*turn_out
+				hand_shift=-.076*meet-.055*yield_w
+				hem_shift+=.119*(up-meet)-.144*turn_out
+				lean+=.076*meet-.046*yield_w
+			elif action in ["cloak_of_stars","neutron_aegis","minion_sacrifice"]:
+				foreshorten+=.626*beat
+				neck+=.069*beat
+			elif action in ["particle_wall","bulwark"]:shoulder_shift-=.425*beat
+			elif action=="glitterstream":hand_shift+=.184*beat
+		"guide":
+			shoulder_shift=.018*up-.556*beat*k
+			elbow_shift+=(-.927+style)*up*k+.113*beat
+			foreshorten=.57*up-.454*beat
+			hand_shift=-.164*up+.253*beat
+			hem_shift=-.223*up+.169*beat-.107*floating
+			lean+=.034*beat
+			neck+=style*.43*beat-.069*up
+			finger_mix=up
+			point_index=up
+			if action in ["arsenal","sword_sage","seeking_edge"]:
+				hand_shift+=.137*up-.317*beat
+				wing_angle+=.093*beat
+			elif action in ["orbit","spectrum_shift","foregone_conclusion","reflect","glimmer","tutor"]:
+				hand_shift+=.281*sin(PI*beat)*up
+				foreshorten+=.19*(up-beat)
+			elif action in ["charge","guards","begone"]:
+				neck+=.09*beat
+				shoulder_shift+=.41*beat
+				elbow_shift+=.303*beat
+			elif action in ["royal_gamble","resonance","quasar"]:
+				fingers_closed=up-beat
+				point_index=.0
+				hand_shift-=.198*beat
+			elif action=="bombardment":
+				neck-=.063*up
+				elbow_shift+=.249*beat
+				hand_shift+=.188*beat
+
+func _claw_reach(up:float,beat:float)->void:
+	foreshorten=.056*up+.514*beat
+	shoulder_shift-=.225*up
+	hand_shift+=.236*(up-beat)
+
+func _pose_trace()->void:
+	if not tracing or not SCORE.has(action):return
+	var end_point:=fingers*Vector2(98.,14.)
+	var grip:=resting*Vector2(47.,10.)
+	var row:=PackedStringArray([action,pose])
+	for v in [age,belly.x,belly.y,lean,neck,end_point.x,end_point.y,grip.x,grip.y,pinch,eyelid,sunlight,glint,channel_u,fingers_closed,point_index,wing_angle,hem_shift]:
+		row.append(str(snappedf(v,.0001)))
+	print("SEAT frame "," ".join(row))
+
+
+# The bracelet and proximal palm retain their original ink. Three joined
+# segments form each finger; the thumb moves in opposition to the index.
+# Near-side right hand, dorsal view, wrist at the cuff on the R6 atlas.
+# The third coordinate is depth into the palm. The hand is rendered from
+# the palm side to the back. A fingertip can disappear behind a knuckle,
+# it cannot hang below the hand as an unfolded fourth segment.
+const KNUCKLES:=[Vector2(49.,-2.),Vector2(51.,5.),Vector2(46.,12.),Vector2(39.,17.75)]
+const PHALANGES:=[Vector3(19.,14.,10.),Vector3(21.,15.,11.),Vector3(19.,14.,10.),Vector3(14.,10.,7.)]
+const CONTOUR:=Color("926578")
+const SKIN:=Color("f8dcd4")
+const ROSE:=Color("edc4bf")
+const SHADE:=Color("cb909b")
+
+func _project_digit(p:Vector3)->Vector2:
+	return Vector2(p.x-.132*p.z,p.y+.33*p.z)
+
+func _chain(origin:Vector2,bones:Vector3,angles:Vector3,splay:float)->PackedVector3Array:
+	var p:=Vector3(origin.x,origin.y,.0)
+	var joints:=PackedVector3Array([p])
+	for i in 3:
+		var bend:=angles[i]
+		var delta:=Vector3(cos(splay)*cos(bend),sin(splay)*cos(bend),sin(bend))
+		p+=delta*bones[i]
+		joints.append(p)
+	return joints
+
+func _digit_segment(b:Vector2,e:Vector2,r0:float,r1:float,color:Color)->void:
+	# Tapered capsule with circular joints; no polyline miters at a folded DIP.
+	var u:=e-b
+	if u.length_squared()<.04:
+		draw_circle(b,r0,color,true,-1.,true)
+		return
+	var a:=u.angle()
+	var hull:=PackedVector2Array()
+	for j in 7:
+		hull.append(e+Vector2.from_angle(a+PI*(j/6.-.5))*r1)
+	for j in 7:
+		hull.append(b+Vector2.from_angle(a+PI*(j/6.+.5))*r0)
+	draw_colored_polygon(hull,color)
+
+func _render_digit(joints:PackedVector3Array,r:float,shadow:float,border:bool)->void:
+	# Farthest tips first. Round caps meet at a shared endpoint, including
+	# frames where the far segment points almost directly into the screen.
+	for k in [2,1,0]:
+		var a:=_project_digit(joints[k])
+		var b:=_project_digit(joints[k+1])
+		var rim:=.76 if border else .0
+		var color:=CONTOUR if border else SKIN.lerp(SHADE,clampf(shadow+.011*joints[k].z+.042*k,.0,.82))
+		var r0:float=r*(1.-.098*k)
+		var r1:float=r*(.902-.098*k)-(.47 if k==2 else .0)
+		_digit_segment(a,b,r0+rim,r1+rim,color)
+		if not border and (b-a).length()>4.2 and b.x>a.x:
+			# Narrow cel shade under the finger and a single highlight on
+			# a visible distal nail. Hidden nails fold away with the DIP.
+			var n:=(b-a).normalized().orthogonal()
+			draw_line(a+n*(-r0*.68),b+n*(-r1*.68),Color(SHADE,.41),1.22,true)
+			if k==2 and joints[k].z<12.:
+				_digit_segment(a.lerp(b,.53)+n*.39,b+n*.51,r1*.58,r1*.46,Color("ffebe4",.77))
+
+func _flex_hand(rim:Color)->void:
+	var grasp:=clampf(fingers_closed,.0,1.)
+	var point:=clampf(point_index,.0,1.)*(1.-grasp)
+	var solar:=action=="black_hole"
+	var gather:=action=="know_thy_place"
+	var fan:=finger_mix
+	if solar:fan*=.51
+	if gather:fan*=(1.-smoothstep(.04,.87,grasp))*(1.-smoothstep(.83,1.12,age))
+	var held:=clampf(pinch,.0,1.)
+	var thumb_weight:=maxf(grasp,point*.54)
+	# The thumb is opposed on the far side of the palm. In a power grip
+	# the pad rests across the folded index rather than continuing beneath it.
+	var base:=Vector2(21.,-1.)
+	var fixed:=Vector3(17.,15.,12.)
+	var opposed:=smoothstep(.05,.86,thumb_weight)
+	var opening:=fan*(1.-opposed)
+	var thumb:=_chain(base,fixed,Vector3(.38,.42,.75).lerp(Vector3(.12,.43,1.02),opposed),-.069-.692*opening-.262*opposed)
+	var chains:Array[PackedVector3Array]=[]
+	var shade_k:=PackedFloat32Array()
+	var r:=[4.47,4.66,4.41,3.88]
+	for j in 4:
+		# Ring and little fingers lead, the index closes last. Bend angles
+		# accumulate at the metacarpal, proximal and distal joints.
+		var fold:=smoothstep(.055*(3-j),.87+.043*(3-j),grasp)
+		if j>0:fold=maxf(fold,point*(.89+.03*j))
+		if solar and j==0:fold=.36*held
+		var splay:=float([.191,.153,.16,.195][j])+float([-.312,-.141,.063,.203][j])*fan
+		if j==0:splay-=.147*point
+		if solar and j==0:splay=lerpf(-.107*fan,.033,held)
+		var angle:=lerpf(.0,1.12+.067*j,fold)
+		var middle:=angle+1.428*smoothstep(.0,.923,fold)
+		var end:=middle+.832*fold
+		var origins:Vector2=KNUCKLES[j]
+		var lengths:Vector3=PHALANGES[j]
+		chains.append(_chain(origins,lengths,Vector3(angle,middle,end),splay))
+		shade_k.append(.025*j+.084*fold)
+	var index_tip:=_project_digit(chains[0][3])
+	if solar:
+		# From resting opposition into a precision grip. Oppose the thumb to
+		# the actual index endpoint instead of scaling either digit.
+		var thumb_root:=Vector2(33.,10.)
+		var abduction:=lerpf(.706,-.015,held)*finger_mix
+		thumb=_chain(thumb_root,Vector3(19.,16.,13.),Vector3(.51,.267,.501),abduction)
+	# Wrist, metacarpals, knuckles and fingertips share the very same
+	# transform. Keep full coverage at the cuff through every sample.
+	draw_set_transform_matrix(fingers)
+	_render_digit(thumb,5.29,.174,true)
+	_render_digit(thumb,5.29,.174,false)
+	for j in [3,2,1,0]:_render_digit(chains[j],float(r[j]),shade_k[j],true)
+	for j in [3,2,1,0]:
+		_render_digit(chains[j],float(r[j]),shade_k[j],false)
+	# A continuous dorsal surface hides returning fingertips and the
+	# thumb root. Its border runs from the bracelet into the knuckles.
+	var box:Array=PARTS.strikeHand
+	var len_x:=37.-float(box[4])
+	draw_texture_rect_region(ATLAS,Rect2(box[4],box[5],len_x,box[7]),Rect2(box[0],box[1],float(box[2])*len_x/float(box[6]),box[3]),rim,false,true)
+	var cover:=PackedVector2Array([Vector2(26.,-8.5),Vector2(38.,-8.2),Vector2(49.4,-5.8),Vector2(53.,1.),Vector2(53.5,9.),Vector2(48.,15.3),Vector2(42.,20.6),Vector2(35.,20.),Vector2(27.,16.7)])
+	draw_colored_polygon(cover,SKIN)
+	draw_line(Vector2(28.,-9.),Vector2(48.,-6.4),Color(CONTOUR,.73),1.2,true)
+	draw_line(Vector2(27.,17.),Vector2(39.,21.1),Color(SHADE,.78),1.84,true)
+	draw_colored_polygon(PackedVector2Array([Vector2(25.,16.6),Vector2(33.,13.5),Vector2(36.,11.6),Vector2(40.,13.1),Vector2(49.,15.4),Vector2(39.,21.1)]),Color(ROSE,.68))
+	# Short crease marks terminate at the first fold. They never run
+	# across a second finger or poke out past the sealed fist.
+	for j in 3:
+		var crease:=_project_digit(chains[j][0]).lerp(_project_digit(chains[j+1][0]),.5)
+		var knuckle:=_project_digit(chains[j][1]).lerp(_project_digit(chains[j+1][1]),.5)
+		var gap:=(knuckle-crease).length()
+		if gap>2.3:draw_line(crease,crease.lerp(knuckle,.53),Color(SHADE,.56),1.05,true)
+	draw_set_transform(Vector2.ZERO)
+	if gravity>.01 and show_vfx:
+		var pad:=_project_digit(thumb[3])
+		var center:=fingers*index_tip.lerp(pad,.5)
+		var radius:=maxf(1.8,index_tip.distance_to(pad)*.29)
+		_glow(center,Vector2(66.,47.),GOLD,gravity*.92)
+		draw_circle(center,radius,Color("241535",gravity))
+		draw_arc(center,radius,.0,TAU,20,Color("ffd17f",gravity),2.2,true)
+		draw_line(center+Vector2(-1.,.275)*radius*1.72,center+Vector2(1.,-.275)*radius*1.72,Color(IVORY,gravity),1.9,true)
+	if tracing and gather:
+		var max_error:=.0
+		var left:=100.
+		var right:=-100.
+		var low:=-100.
+		var top:=100.
+		for j in 4:
+			var lengths:Vector3=PHALANGES[j]
+			for n in 3:
+				max_error=maxf(max_error,absf(chains[j][n].distance_to(chains[j][n+1])-lengths[n]))
+			for p in chains[j]:
+				var pt:=_project_digit(p)
+				left=minf(left,pt.x)
+				right=maxf(right,pt.x)
+				top=minf(top,pt.y)
+				low=maxf(low,pt.y)
+		for n in 3:max_error=maxf(max_error,absf(thumb[n].distance_to(thumb[n+1])-fixed[n]))
+		print("GRIP03 ",snappedf(age,.0001)," ",snappedf(grasp,.001)," ",snappedf(right,.01)," ",snappedf(low,.01)," ",snappedf(top,.01)," ",snappedf(max_error,.00001)," ",snappedf(_project_digit(thumb[3]).y,.01))
+
+func _face_at(p:Vector2)->Vector2:
+	var pivot:=Vector2(.0,-149.)
+	return belly+(pivot+(p-pivot).rotated(neck)).rotated(lean)*size_k
+
+func _accent()->void:
+	if sunlight>.005 and show_vfx:
+		var cup:=resting*Vector2(49.,-45.)
+		_glow(cup,Vector2(168.,103.),Color("ff9943"),sunlight*.76)
+		_glow(cup,Vector2(59.,37.),IVORY,sunlight*.82)
+		_glow(_face_at(Vector2(18.,-178.)),Vector2(143.,112.),Color("ffbf6e"),sunlight*.265)
+	if eyelid<.015:return
+	var weight:=clampf(eyelid,.0,1.)
+	# Use both canthi of the original seat. The outer tip does not move
+	# when the upper lid lowers. Neither pupils nor horns get rescaled.
+	for eye in [Vector2(1.5,-208.5),Vector2(24.,-202.)]:
+		var w:=14. if eye.x< 12. else 5.5
+		var mask:=PackedVector2Array()
+		var lash:=PackedVector2Array()
+		for j in 11:
+			var f:=float(j)*.2-1.
+			var edge:Vector2=eye+Vector2(f*w,-5.2+3.4*f*f+1.65*f)
+			mask.append(_face_at(edge+Vector2.UP*1.15))
+			lash.append(_face_at(edge+Vector2.DOWN*weight*(7.9-6.35*f*f)))
+		for j in range(10,-1,-1):mask.append(lash[j])
+		draw_colored_polygon(mask,Color("efc8c1",.92*weight))
+		draw_polyline(lash,Color("45233f",minf(1.,weight*1.55)),2.1,true)
+		if glint>.02 and show_vfx:
+			var spark:=_face_at(eye+Vector2(2.,1.7))
+			_glow(spark,Vector2(23.,12.),Color("ffaf54"),glint*.65)
+			draw_circle(spark,1.9,Color(IVORY,glint))
+
+
+
+# A single clock per played card. Pose time is independent of the number
+# of targets and does not write to combat state, audio or resolution timers.
+const CONTACT := {
+	"know_thy_place":1.575,
+	"parry":1.291, "strike_regent":.469, "defend_regent":.624,
+	"crush_under":1.224, "bombardment":1.051, "make_it_so":.877,
+	"meteor_shower":.947, "crash_landing":1.017, "celestial_might":1.111,
+	"gamma_blast":.843, "seven_stars":1., "radiate":1.
+}
+var stroke_progress:=.0
+var response:=.0
+var spark_tint:=ICE
+var contact_palm:=false
+var grip_stamp:=-1.
+var press_stamp:=-1.
+
+func bind_claws(key:int)->void:
+	if action!="know_thy_place" or (key!=0 and card_key!=0 and key!=card_key):return
+	if grip_stamp<.0:
+		grip_stamp=age
+	elif press_stamp<.0 and age>grip_stamp:
+		press_stamp=age
+
+func _contact_motion(wind_in:float,breathing:float)->void:
+	var t:=age
+	var last:=_gesture_end()
+	var release:=.0
+	var draw:=.0
+	var stroke:=.0
+	var pressure:=.0
+	var lag:=.0
+	var torso:=.0
+	var look:=.0
+	var shape:=Vector4.ZERO
+	var cloth:=.0
+	response=.0
+	contact_palm=false
+	spark_tint=ICE
+	wing_angle=.092
+	length_k=.416
+	# Curve components are shoulder turn, forearm elevation, wrist deviation,
+	# and rotation into depth. The bind skeleton projects the same rigid links.
+	match action:
+		"know_thy_place":
+			# Open in clear air above the far cuff, grasp first, then take up
+			# the weight with the elbow. Do not turn the wrist over.
+			# The two confirmed debuffs are the closing grip and the
+			# downward pin. Never replay the entire gesture on the second.
+			var seize:=minf(.72,grip_stamp) if grip_stamp>=.0 else .72
+			var press:=minf(seize+.323,press_stamp) if press_stamp>=.0 else seize+.323
+			draw=smoothstep(.0,.262,t)
+			stroke=smoothstep(seize,seize+.212,t)
+			pressure=smoothstep(seize+.111,seize+.309,t)
+			var pin:=smoothstep(press,press+.147,t)
+			release=smoothstep(minf(press+.234,1.201),minf(press+.666,last),t)
+			shape=Vector4(-.385,-.873,.004,.243)*draw
+			shape+=Vector4(.286,-.061,-.046,.418)*pressure
+			shape+=Vector4(.013,.104,.035,.0)*pin
+			torso=.062*draw-.073*pressure+.019*pin
+			look=.007*draw+.062*pressure+.031*pin
+			lag=_window(t,seize+.078,seize+.288,seize+.314,seize+.571)
+			finger_mix=draw
+			fingers_closed=stroke
+			wing_angle+=.024*draw-.062*pressure
+			cloth=-.117*draw-.133*pressure+.113*lag
+		"parry":
+			draw=smoothstep(.008,.289,t)
+			stroke=smoothstep(.366,.624,t)
+			pressure=smoothstep(.479,.669,t)
+			lag=_window(t,.429,.696,.718,.958)
+			release=smoothstep(.805,last,t)
+			shape=Vector4(.011,-1.06,-.053,.889)*draw+Vector4(-.649,.943,.161,-.772)*stroke
+			torso=-.024*draw+.108*pressure
+			look=-.069*draw+.077*stroke
+			wing_angle+=.048*draw-.104*pressure
+			feathers=-.043*lag
+			cloth=-.252*draw+.361*stroke-.251*lag
+			response=_window(t,.302,.458,.561,.741)
+		"strike_regent":
+			# A short horizontal flick, with no sweep through the opposite cuff.
+			draw=smoothstep(.0,.069,t)
+			stroke=smoothstep(.061,.161,t)
+			release=smoothstep(.224,last,t)
+			shape=Vector4(.038,-.594,-.123,.509)*draw+Vector4(-.559,.356,.208,-.407)*stroke
+			torso=.049*stroke
+			look=.028*draw-.041*stroke
+			lag=_window(t,.081,.185,.192,.36)
+			cloth=-.105*draw+.14*stroke-.136*lag
+		"defend_regent":
+			draw=smoothstep(.0,.137,t)
+			stroke=smoothstep(.073,.165,t)
+			var give:=_window(t,.138,.202,.218,.341)
+			release=smoothstep(.327,last,t)
+			shape=Vector4(-.376,-1.012,-.245,.24)*draw+Vector4(-.106,.011,-.026,.07)*stroke
+			shape+=Vector4(.105,-.016,.102,.029)*give
+			torso=-.032*draw-.018*give
+			look=.069*draw
+			lag=_window(t,.078,.207,.219,.403)
+			cloth=-.216*draw+.126*lag
+			response=.59*_window(t,.052,.15,.209,.384)
+			contact_palm=true
+		"crush_under":
+			# Take the weight, give the downbeat at the damage tick, follow the
+			# planet to the floor. Only the last 14% of travel follows contact.
+			draw=smoothstep(.004,.142,t)
+			stroke=.86*smoothstep(.166,.330,t)+.14*smoothstep(.330,.501,t)
+			pressure=smoothstep(.178,.399,t)
+			release=smoothstep(.688,last,t)
+			shape=Vector4(-.036,-1.094,-.043,.483)*draw+Vector4(-.47,.987,.219,-.284)*stroke
+			torso=-.021*draw+.105*pressure
+			look=-.119*draw+.159*stroke
+			wing_angle+=.087*draw-.14*pressure
+			lag=_window(t,.224,.452,.495,.71)
+			feathers=-.062*lag
+			cloth=-.257*draw+.377*stroke-.264*lag
+			response=.71*_window(t,.079,.23,.313,.493)
+			contact_palm=true
+		"bombardment":
+			draw=smoothstep(.015,.222,t)
+			stroke=smoothstep(.256,.376,t)
+			release=smoothstep(.624,last,t)
+			var kick:=_window(t,.371,.424,.459,.571)
+			shape=Vector4(-.066,-1.019,-.122,.564)*draw+Vector4(-.493,.419,.206,-.469)*stroke
+			shape+=Vector4(.085,-.095,.0,.0)*kick
+			torso=.034*stroke
+			look=-.165*draw+.137*stroke
+			finger_mix=draw
+			point_index=draw
+			lag=_window(t,.289,.424,.439,.679)
+			cloth=-.219*draw+.237*stroke-.176*lag
+			response=_window(t,.159,.321,.389,.542)
+		"make_it_so":
+			# Brush contacts the first page, crosses the low corner, sweeps
+			# diagonally up and is lifted before the seal lands.
+			draw=smoothstep(.0,.114,t)
+			var corner:=smoothstep(.112,.207,t)
+			stroke=smoothstep(.201,.351,t)
+			var seal:=smoothstep(.368,.421,t)
+			release=smoothstep(.468,last,t)
+			shape=Vector4(-.01,-.885,-.087,.613)*draw
+			shape+=Vector4(-.141,.362,.196,-.12)*corner
+			shape+=Vector4(-.512,-.427,-.205,-.389)*stroke
+			shape+=Vector4(.066,.081,.087,.015)*seal
+			torso=.024*draw+.017*corner-.043*stroke
+			look=.068*corner-.137*stroke
+			finger_mix=draw
+			point_index=draw
+			lag=_window(t,.215,.391,.417,.635)
+			cloth=-.161*draw+.125*corner-.213*stroke+.112*lag
+			spark_tint=Color("ff793c")
+			response=_window(t,.08,.172,.325,.429)
+		"meteor_shower","crash_landing","celestial_might":
+			var sky:=action=="celestial_might"
+			var fall:=action=="crash_landing"
+			draw=smoothstep(.0,.085 if fall else .073,t)
+			stroke=smoothstep(.067,.178 if sky else .194,t)
+			var drag:=smoothstep(.179,.374,t)
+			release=smoothstep(.746 if sky else .514,last,t)
+			lag=_window(t,.103,.256,.295,.514)
+			if sky:
+				# Leave the finger in place while the following forks strike.
+				shape=Vector4(.016,-.964,-.088,.602)*draw+Vector4(-.614,.413,.128,-.448)*stroke
+				finger_mix=draw
+				point_index=draw
+				response=.78*_window(t,.097,.155,.668,.833)
+			elif fall:
+				shape=Vector4(.028,-.905,-.059,.438)*draw+Vector4(-.447,.631,.149,-.271)*stroke
+				shape+=Vector4(-.052,.121,.079,.018)*drag
+				wing_angle-=.063*drag
+				contact_palm=true
+				spark_tint=Color("ff9b63")
+				response=.5*_window(t,.064,.121,.211,.36)
+			else:
+				shape=Vector4(.024,-.797,-.106,.546)*draw+Vector4(-.481,.335,.16,-.289)*stroke
+				shape+=Vector4(-.208,.204,.041,-.21)*drag
+				finger_mix=draw
+				point_index=draw*(1.-drag)
+			torso=-.018*draw+(.094 if fall else .061)*stroke
+			look=-.103*draw+.102*stroke
+			cloth=-.192*draw+.204*stroke-.172*lag
+		"seven_stars","gamma_blast":
+			var ray:=action=="gamma_blast"
+			draw=smoothstep(.0,.068,t)
+			stroke=smoothstep(.057,.158,t)
+			release=smoothstep(last-(.273 if ray else .39),last,t)
+			shape=Vector4(.035,-.68,-.11,.675)*draw
+			shape+=(Vector4(-.85,.103,.105,-.619) if ray else Vector4(-.57,.139,.083,-.51))*stroke
+			look=-.049*stroke
+			torso=(.083 if ray else .055)*stroke
+			finger_mix=.0 if ray else draw
+			point_index=finger_mix
+			lag=_window(t,.079,.191,.221,.417)
+			cloth=-.163*draw+.104*stroke-.14*lag
+			contact_palm=ray
+			spark_tint=Color("8fffc2") if ray else ICE
+			response=.69*stroke
+		"radiate":
+			draw=smoothstep(.0,.089,t)
+			stroke=smoothstep(.031,.176,t)
+			release=smoothstep(last-.473,last,t)
+			# The supporting wrist remains open until the actual channel finishes.
+			channel_u=(.292*draw+.708*stroke)*(1.-release)
+			reach=.071-.808*channel_u
+			wrist=-.035+.161*channel_u
+			torso=-.039*stroke
+			look=-.104*stroke
+			lag=_window(t,.052,.18,.204,.456)
+			wing_angle+=.072*channel_u
+			feathers=-.045*lag
+			sunlight=.62*channel_u
+	var strength:=1.-release
+	var take_up:=wind_in*(1.-draw)
+	var rest:=1.-draw*strength
+	if breathing>.0 and t>.18:rest=maxf(rest,breathing*release)
+	# Return to the current idle breath with zero acceleration spikes.
+	belly.y=-451.-1.85*sin(2.25*clock)*rest
+	lean=.004*sin(clock*2.25)*rest+torso*strength+.017*take_up
+	neck=.008*sin(2.25*clock-.7)*rest+look*strength+.024*take_up
+	wing_angle=.092+(wing_angle-.092)*strength+.024*sin(2.25*clock-.48)*rest
+	shoulder_shift=shape.x*strength
+	elbow_shift=shape.y*strength-.19*take_up
+	hand_shift=shape.z*strength
+	foreshorten=shape.w*strength
+	finger_mix*=strength
+	point_index*=strength
+	hem_shift=cloth*strength-.04*take_up+.039*sin(PI*release)
+	cloth_drag=.022*lag-.009*sin(PI*release)
+	stroke_progress=stroke*strength
+	response*=strength
+
+func _contact_light()->void:
+	if response<.008:return
+	var origin:=fingers*Vector2(39.,7.) if contact_palm else _finger()
+	_glow(origin,Vector2(59.,45.),spark_tint,response*.69)
+	_glow(origin,Vector2(16.,11.),IVORY,response*.67)
+
+func _audit_contact()->void:
+	var p:=_finger()
+	var roll:=fingers.get_rotation()-fore.get_rotation()
+	var data:=PackedStringArray()
+	for value in [age,stroke_progress,p.x,p.y,roll,channel_u,lean,response,foreshorten,hem_shift]:
+		data.append(str(snappedf(value,.0001)))
+	print("BEAT ",action," "," ".join(data))
+
+
+const fit_ratio:=.788
+const fit_x:=-14.
+const mount:=["throne","rail",118.3729,-522.6206,-477.515]
+const TAIL_RATIO:=0.78405
+const TAIL_GUIDE:=[[-69.71552,-539.66281,15,0.53,0],[-74.32666,-540.53387,14.5,0.53,0],[-78.87364,-542.63579,13.4375,0.51433,0],[-83.2769,-545.82383,12.6875,0.44494,0],[-87.49614,-549.8973,11.7813,0.40821,0],[-91.52495,-554.65524,10.75,0.39421,0],[-95.38027,-559.92493,10.375,0.39609,0],[-99.0893,-565.57188,11.625,0.41122,0],[-102.68284,-571.49217,14.25,0.44805,0],[-106.19143,-577.6057,17.0313,0.46035,0],[-109.6451,-583.8491,19.5938,0.46275,0],[-113.07157,-590.17078,21.9375,0.48173,0],[-116.49829,-596.52454,23.5625,0.48528,0],[-119.9517,-602.86854,24.625,0.46869,0],[-123.45901,-609.15942,25.8438,0.45916,0],[-127.04768,-615.35149,27.4688,0.44669,0],[-130.74721,-621.39188,29.625,0.43215,0],[-134.58739,-627.21721,32.9688,0.42301,0],[-138.60055,-632.74791,38.0313,0.41587,0],[-142.81671,-637.88311,43.6875,0.43858,0],[-147.26128,-642.49656,48.125,0.42758,0],[-151.94711,-646.4358,51.375,0.41142,0],[-156.86391,-649.52709,54.5625,0.39801,0],[-161.96729,-651.60848,58.0313,0.38912,0],[-167.17898,-652.56859,61.75,0.37927,0],[-172.40144,-652.37996,66.5938,0.3692,0],[-177.63161,-651.35723,73.8438,0.36224,0],[-183.0943,-650.12944,82.125,0.41994,0],[-188.79002,-648.71327,88.1563,0.43158,0],[-194.69952,-647.10462,91.5313,0.42563,0],[-200.80177,-645.30041,94.2188,0.4197,0],[-207.07468,-643.29755,97.2188,0.41808,0],[-213.49696,-641.094,100.5938,0.42035,0],[-220.04654,-638.68718,104.875,0.41679,0],[-226.70185,-636.07531,110.8438,0.4215,0],[-233.44109,-633.25709,117.125,0.48628,0],[-240.24346,-630.23048,120.9375,0.49999,0],[-247.08869,-626.99316,122.1563,0.49658,0],[-253.95651,-623.54308,122.6563,0.48943,0],[-260.82715,-619.87871,123.2188,0.47698,0],[-267.68136,-615.9967,123.8438,0.47367,0],[-274.49965,-611.89423,125.4688,0.46562,0],[-281.26301,-607.56899,129.4375,0.45491,0],[-287.95195,-603.0174,134.2813,0.48378,0],[-294.54669,-598.2361,136.5938,0.52039,0],[-301.02723,-593.22306,136.0313,0.52966,0],[-307.37226,-587.9739,134.6563,0.52829,0],[-313.561,-582.48709,133.4063,0.52897,0],[-319.57111,-576.76032,132.3125,0.52654,0],[-325.37949,-570.7923,131.4063,0.51964,0],[-330.9628,-564.58354,131.0313,0.5104,0],[-336.29665,-558.13483,131.6875,0.49892,0],[-341.35666,-551.44974,132.3438,0.49587,0],[-346.11742,-544.53368,131.125,0.52566,0],[-350.55584,-537.39459,128.2188,0.52743,0.00077],[-354.64727,-530.04222,125.0938,0.51651,0.01771],[-358.37145,-522.49071,122.6875,0.49342,0.05775],[-361.85412,-514.81625,121.3438,0.49114,0.12088],[-365.35039,-507.14232,119.7813,0.49299,0.20686],[-368.8423,-499.46427,116.125,0.52535,0.31593],[-372.30521,-491.77365,110.75,0.50019,0.4481],[-375.71294,-484.06173,105.3125,0.47639,0.60312],[-379.0388,-476.31978,101.0313,0.45248,0.78123],[-382.25405,-468.53882,98.6563,0.44917,0.98244],[-385.32711,-460.71013,97.0625,0.49316,1.20674],[-388.22489,-452.82471,94,0.52324,1.45389],[-390.90888,-444.87591,89.3438,0.51861,1.72388],[-393.33751,-436.8573,84.4688,0.50671,2.01723],[-395.46407,-428.76605,80.0625,0.49042,2.33342],[-397.23723,-420.60269,76.3438,0.48955,2.6727],[-398.60053,-412.37286,73.6875,0.48757,3.03483],[-399.49365,-404.08965,72.375,0.49381,3.42031],[-399.85706,-395.77564,71.5625,0.50107,3.82837],[-399.63147,-387.46317,69.8125,0.52698,4.25979],[-398.76812,-379.19561,67.0938,0.52845,4.71405],[-397.2321,-371.02558,64.4063,0.52315,5.19141],[-395.00699,-363.01082,62.6563,0.51871,5.69161],[-392.10203,-355.20753,62.5625,0.49507,6.21517],[-388.60883,-347.64369,63.4688,0.4945,6.76157],[-384.88466,-340.25489,63.6875,0.52401,7.3308],[-380.82505,-333.13479,63.0938,0.5183,7.92314],[-376.41358,-326.35192,62.8438,0.52289,8.53857],[-371.63357,-319.99919,63.6875,0.51536,9.17711],[-366.47116,-314.20466,65.9688,0.4983,9.83848],[-360.92378,-309.14953,69.125,0.49875,10.52295],[-355.01761,-305.09865,72,0.53,11.23052],[-348.8489,-302.4221,74.5938,0.51435,11.96093],[-342.654,-301.58287,78,0.47118,12.71444],[-336.8587,-302.96516,83.25,0.41126,13.49105],[-331.94858,-306.5664,90.1875,0.50354,14.2905],[-328.19335,-311.92899,97.4688,0.49288,15.11305],[-325.5653,-318.45778,104.7813,0.43034,15.95869],[-323.89301,-325.69286,113.2813,0.38465,16.82718],[-322.99116,-333.34395,123.7813,0.30889,17.71876],[-322.70756,-341.23861,136.625,0.24158,18.63344],[-322.92546,-349.27467,150,0.16647,19.57097],[-323.55526,-357.38952,170.5,0.05364,20.53159]]
+# A hurt notification used to reveal the underlying Spine actor for 610 ms.
+# Absorb the short recoil on this rig without interrupting an active channel.
+var recoil_left:=.0
+func receive_hit() -> void:
+	recoil_left=.36
+	if tracing:print("MOON HD hurt ",action)
+
+func _take_hit()->void:
+	if recoil_left<=.0 or pose!="seat":return
+	var u:=.36-recoil_left
+	var brace:=smoothstep(.0,.056,u)*(1.-smoothstep(.076,.356,u))
+	lean-=.077*brace
+	neck-=.046*brace
+	wing_angle+=.048*brace
+	eyelid=maxf(eyelid,.86*brace)
+	hem_shift-=.064*brace
+	feathers+=.044*brace
+	cloth_drag-=.023*brace
+
+func _chair_xf() -> Transform2D:
+	var z:=.836-.253*step
+	var bob:=1.6*sin(clock*2.25-.31)*(1.-step)
+	return Transform2D(-.038*step,Vector2.ONE*z,.0,Vector2(12.-168.*step,-9.-66.*step+bob))

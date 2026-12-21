@@ -1,9 +1,36 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <DefineConstants>$(DefineConstants);ASTRA_COLORLESS_FRAME</DefineConstants>
+    <DefineConstants>$(DefineConstants);ASTRA_COLORLESS_FRAME;ASTRA_ENCHANT_PREVIEW</DefineConstants>
+    <LangVersion>latest</LangVersion>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="../Shared/*.cs" Link="Shared/%(Filename)%(Extension)" />
+    <!-- Preserve the release compiler's source order for deterministic builds. -->
+    <Compile Include="AttackOpening.cs" />
+    <Compile Include="AstralWardrobe.cs" />
+    <Compile Include="AstraBridgeLoader.cs" />
+    <Compile Include="../Shared/AstraCardPortraitPatch.cs" />
+    <Compile Include="AstraCastAudio.cs" />
+    <Compile Include="AstraPerformanceEvents.cs" />
+    <Compile Include="../Shared/AstraRelicAndIconPatch.cs" />
+    <Compile Include="AstraUiTextures.cs" />
+    <Compile Include="AstraVisualAndTextSync.cs" />
+    <Compile Include="ModEntry.cs" />
+    <Compile Include="../Shared/AstraCardStylePicker.cs" />
+    <Compile Include="../Shared/CardArtStyles.cs" />
+    <Compile Include="CardLayout.cs" />
+    <Compile Include="RoyalCardFrame.cs" />
+    <Compile Include="PartyPresentation.cs" />
+    <Compile Include="ColorlessText.cs" />
+    <Compile Include="TitleAccent.cs" />
+    <Compile Include="AstraCosmosBridge.cs" />
+    <Compile Include="OrbitalShot.cs" />
+    <Compile Include="AstraSettings.cs" />
+    <Compile Include="BaseLibSettingsBridge.cs" />
+    <Compile Include="RitsuSettingsBridge.cs" />
+    <Compile Include="CombatModelPicker.cs" />
+    <Compile Include="AstraCombatBridge.cs" />
+    <Compile Include="AstraKillShowPatch.cs" />
     <Reference Include="BaseLib" HintPath="$(WorkshopDir)/3737335127/BaseLib/BaseLib.dll" Private="false" />
     <Reference Include="STS2-RitsuLib.Settings" HintPath="$(WorkshopDir)/3747602295/shared/STS2-RitsuLib.Settings.dll" Private="false" />
     <Reference Include="STS2-RitsuLib.Shared" HintPath="$(WorkshopDir)/3747602295/shared/STS2-RitsuLib.Shared.dll" Private="false" />

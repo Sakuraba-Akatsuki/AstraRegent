@@ -1,0 +1,17 @@
+Astra 星穹龙姬 0.4.0｜月辉王座、双斩杀与动态选人
+
+• 选人界面换上动态立绘。选中储君后，点「外观搭配」里的箭头就能分别切换战斗模型、卡面和卡框。点缩略图可放大预览，选择自动保存。
+• 新增「月辉王座 HD」战斗模型。Astra 侧坐于星月王座，抬手、振翼和落座都有独立动作。《大爆炸》会腾空滑翔，再收翼落座。工坊经典和原版储君仍可选。
+• 单人清场新增两套斩杀。18 张星空题材攻击牌与《黑洞》触发「星海成局」，其余符合条件的攻击触发「君王之剑」。默认总伤门槛为 80。动态战报显示牌名、总伤害、溢出伤害和回合数，约 10 秒自动返回，也可按空格或 Esc 跳过。
+• 重制《七星》和《宇宙冷漠》，修复护盾和人物的前后遮挡。七星按实际命中依次亮起，打满七段才会落下最后的星柱。
+
+本次更新不改变卡牌效果、数值和奖励。无需额外前置。请避免同时启用工坊和手动安装的同名模块。
+
+Astra 0.4.0 | Moon Throne HD, two finishers and animated character select
+
+• Select the Regent to see Astra’s animated portrait. Use the Appearance arrows to choose a battle model, card art and frames independently. Click the preview to enlarge it. Your choices are saved automatically.
+• Moon Throne HD seats Astra on a crescent throne. Watch her take flight, glide and fold her wings as she lands during Big Bang. Classic and the original Regent remain available.
+• Two new solo finishers play on qualifying room clears. Eighteen celestial Attack cards and Black Hole trigger the celestial game board. Other qualifying attacks trigger Sovereign Blade. The default damage threshold is 80. The animated results show the card, total damage, overkill and turn count. Return automatically after about 10 seconds or skip with Space or Esc.
+• Seven Stars and Cosmic Indifference have new effects. Shields now layer correctly around Astra. Stars light up on actual hits, and the final pillar only appears if all seven hits land.
+
+Card effects, balance and rewards are unchanged. No additional mods are required. Enable only one copy of each module if you have both Workshop and manual installs.

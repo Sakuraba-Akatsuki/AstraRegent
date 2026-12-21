@@ -1,4 +1,4 @@
-// Overlay the editable text resources on the 0.3.5 Godot 4 PCKs.
+// Overlay the editable text resources on the 0.4.0 Godot 4 PCKs.
 // The release contains the original textures, audio, animation and import metadata.
 import { createHash } from 'node:crypto'
 import { strict as assert } from 'node:assert'

@@ -204,6 +204,9 @@ internal static partial class RoyalCardFrame
                 markup=Regex.Replace(raw,@"\[img[^\]]*\].*?\[/img\]|\[[^\]]+\]|[0-9]+",
                     m=>m.Value[0]=='['?m.Value:"[color=#"+(dark?"ffdd83":"762c96")+"]"+m.Value+"[/color]");
             foreach(var (tag,hex) in new[]{
+#if ASTRA_ENCHANT_PREVIEW
+                ("purple",dark?"e7b5ff":"762c96"),
+#endif
                 ("gold",dark?"ffe096":"127083"), ("green",dark?"aaff98":"107547"),
                 ("red",dark?"ff8891":"b12545"), ("blue",dark?"8de8ff":"1d5f97")
             })markup=markup.Replace("["+tag+"]","[color=#"+hex+"]").Replace("[/"+tag+"]","[/color]");
@@ -275,6 +278,9 @@ internal static partial class RoyalCardFrame
             Fit(_caption,96,d.TitleSpan*Dpi);
             _caption.Size=new Vector2(840,216);
             _caption.Position=new Vector2(d.TitleX,hand?-5:5);
+#if ASTRA_ENCHANT_PREVIEW
+            SyncTitleAccent();
+#endif
             Fit(_energyLabel,29,39);
             Fit(_starLabel,26,29);
             Typeset(Part<RichTextLabel>("DescriptionLabel").Text,d.Index==0);

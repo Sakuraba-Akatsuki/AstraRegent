@@ -11,6 +11,7 @@ uniform float age;
 uniform float bloom;
 uniform float finale;
 uniform float fiery;
+uniform float north;
 uniform float tier;
 uniform float build;
 uniform int scene_id;
@@ -96,6 +97,21 @@ void fragment(){
     } else if (scene_id == 4) {
         color = color*vec3(.67,.22,.81) + vec3(.20,.04,.32)*exp(-abs(radial-.36)*6.);
         color *= .55+.45*smoothstep(.0,.48,radial);
+    }
+    if(north>.5){
+        float st=dot(mist,vec3(.22,.52,.26));
+        float ribbon=uv.y-.37+.197*sin(3.78*uv.x+.31)+.12*st-.027*age;
+        float dust_cloud=texture(TEXTURE,uv*.71+vec2(.08,.127)+.019*age).b;
+        float rim0=exp(-abs(ribbon)*6.);
+        float sky_dust=texture(sparks,uv*.68+.15).a;
+        vec3 background=vec3(.008,.019,.073)+st*vec3(.041,.101,.249);
+        background+=mist*.174+vec3(.05,.29,.63)*rim0*st;
+        background+=vec3(.115,.28,.52)*exp(-abs(ribbon)*13.)*dust_cloud*.58;
+        background+=stars.rgb*stars.a*twinkle*(.57+.37*tier);
+        float curtain=pow(max(0.,sin(36.*uv.x+.24*sin(7.*uv.y)+1.7*age)),7.);
+        background+=vec3(.214,.205,.334)*curtain*sky_dust*rim0;
+        background+=vec3(.23,.153,.041)*core*(.11+build*.58+bloom*.4);
+        color=background*(1.-.28*finale)+vec3(.22,.192,.146)*finale;
     }
     float horizon = 1.-smoothstep(.53, .98, uv.y + .18*(.31-light));
     // Let the edge of the sky feather into the original ground behind the feet.
@@ -273,6 +289,7 @@ func _update_uniforms() -> void:
 	_shader.set_shader_parameter("age", minf(_tick,4.0))
 	_shader.set_shader_parameter("tier",float(_tier))
 	_shader.set_shader_parameter("fiery",1.0 if _id == "heirloom_hammer" else 0.0)
+	_shader.set_shader_parameter("north",1. if _id=="seven_stars" else 0.)
 	_shader.set_shader_parameter("bloom",_pulse)
 	_shader.set_shader_parameter("density",_density)
 	_shader.set_shader_parameter("finale",_burst)

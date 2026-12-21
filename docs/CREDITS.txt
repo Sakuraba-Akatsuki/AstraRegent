@@ -1,4 +1,4 @@
-﻿Astra 星穹龙姬  |  0.3.5  |  制作与致谢 / Credits
+Astra 星穹龙姬  |  0.4.0  |  制作与致谢 / Credits
 ============================================================
 
 致谢与授权
@@ -15,9 +15,9 @@ DeepSeek 娘的角色设定采用 CC BY-NC-SA 4.0 许可。本模组的卡面与
 
 制作分工与特别致谢
 
-发布者樱庭晓负责创意、最终拍板与实机测试。立绘由 AI 绘图工具生成，经我们挑选、修整与合成。
+发布者樱庭晓负责创意、最终拍板与实机测试。选人立绘与斩杀中的人物动画由可灵 4.5 辅助制作。立绘由 AI 绘图工具生成，经我们挑选、修整与合成。
 
-0.3.5 收录「星穹一瞬」与「星穹绘卷·高清」两套插画，每套 95 幅。新增插画由 AI 绘图工具生成，再按牌意挑选、分图和调整构图。无色牌使用游戏原插画，仅替换卡框。
+0.4.0 收录「星穹一瞬」与「星穹绘卷·高清」两套插画，每套 95 幅。新增插画由 AI 绘图工具生成，再按牌意挑选、分图和调整构图。无色牌使用游戏原插画，仅替换卡框。
 
 特别感谢两位 AI 搭档 GPT-6.3 Astra 和 Gemini 4 Carbon 共同完成本模组的编程、动画、特效与打包。
 
@@ -37,9 +37,9 @@ The DeepSeek character design is licensed under CC BY-NC-SA 4.0. We share this m
 
 Production and special thanks
 
-樱庭晓, the publisher, developed the concept, made the final creative decisions and tested the mod in-game. We selected, retouched and composited character illustrations generated with AI art tools.
+樱庭晓, the publisher, developed the concept, made the final creative decisions and tested the mod in-game. Kling 4.5 assisted with character animation for the selection screen and finishers. We selected, retouched and composited character illustrations generated with AI art tools.
 
-Version 0.3.5 includes 95 illustrations each for Stellar Moment and Star Scroll HD. We used AI art tools to generate new illustrations, then selected, cropped and composed them for each card. Colorless cards retain their original game art and receive new frames.
+Version 0.4.0 includes 95 illustrations each for Stellar Moment and Star Scroll HD. We used AI art tools to generate new illustrations, then selected, cropped and composed them for each card. Colorless cards retain their original game art and receive new frames.
 
 Special thanks to our AI collaborators, GPT-6.3 Astra and Gemini 4 Carbon, for working together on this mod’s code, animation, visual effects and packaging.
 

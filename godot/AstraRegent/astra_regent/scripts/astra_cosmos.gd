@@ -25,6 +25,7 @@ uniform float amount;
 uniform float twist;
 uniform float blush;
 uniform sampler2D galaxy : source_color, filter_linear, repeat_disable;
+uniform vec4 nursery;
 uniform vec4 stellar; // age, envelope, age of last real hit, quality
 uniform vec4 stage;   // core UV, aspect ratio and projected radius
 uniform vec4 spin;    // roll, inclination, consumed by lens, accumulated light
@@ -71,7 +72,7 @@ vec3 deep_field(vec3 back, vec2 uv, vec4 seeds_here) {
 	float r=length(q);
 	float corelight=exp(-r*4.1);
 	float catch_up=1.-smoothstep(.0,.54,t);
-	float phi=.46-t*(.21+.52*corelight)+catch_up*.68-sink*(1.26+1.18*corelight);
+	float phi=.48+t*(1.43+.62*corelight)+.91*(t-.23*(1.-exp(-t/.23)));
 	vec2 p=turn(phi)*q;
 	float outer=1.-smoothstep(.89,1.,r);
 	vec3 spiral=texture(galaxy,p*.5+.5).rgb*outer;
@@ -95,6 +96,14 @@ vec3 deep_field(vec3 back, vec2 uv, vec4 seeds_here) {
 	ink*=.98+.16*spin.w+.40*wave+.22*catch_up;
 	ink+=vec3(.18,.25,.50)*clumps*.70;
 	ink*=1.-clamp(lanes*.55,0.,.54);
+ vec2 arm=q-nursery.xy;
+ vec2 axis=normalize(nursery.xy+vec2(.0001));
+ float ring=dot(arm,axis);
+ float along=dot(arm,vec2(axis.y,-axis.x));
+ float wavefront=bell((ring-.09*along+along*along*.83)*14.)*bell((along+.081)*4.52);
+ float froth=(.34+bright+.61*clumps)*wavefront*nursery.z;
+ ink+=froth*vec3(.135,.78,1.63);
+ ink*=1.-.56*nursery.w*wavefront;
 	ink+=vec3(.41,.22,.10)*wave*(.23+.77*bright);
 	// Leave dark seams between the inner arms. Apply a soft highlight
 	// shoulder before adding the sun so only its tiny centre reaches white.
@@ -110,8 +119,8 @@ vec3 deep_field(vec3 back, vec2 uv, vec4 seeds_here) {
 	float d=length(pole);
 	float glare=bell(d*18.)*.24+bell(d*53.)*.79+bell(d*6.5)*.054;
 	vec2 ray=turn(.10+spin.x*.36)*pole;
-	float horiz=bell(ray.y*315.)*exp(-abs(ray.x)*6.);
-	float vert=bell(ray.x*287.)*exp(-abs(ray.y)*22.);
+	float horiz=bell(ray.y*315.)*exp(-abs(ray.x)*36.);
+	float vert=bell(ray.x*287.)*exp(-abs(ray.y)*36.);
 	sky+=vec3(1.,.80,.60)*glare*(.84+.20*beat);
 	sky+=vec3(1.,.86,.67)*(horiz+vert)*(.48+.18*beat);
 	if(quality>1.5){
@@ -150,70 +159,120 @@ void fragment() {
 }
 """
 
-# Analytic inclined accretion disc. Three images of one rotating stream:
-# the foreground, the upper arc bent over the shadow and its lower echo.
-# The emission changes along the orbit, with a hot approaching side.
+# Cache only the ray solution. Every seat retains its own material and timers.
 const LENS_SHADER := """
 shader_type canvas_item;
-render_mode unshaded, blend_mix;
+render_mode unshaded,blend_mix;
 uniform float age;
 uniform float density;
 uniform float surge;
 uniform float pinch;
-float filament(float u, float v, float t) {
-	float f = u*34.0 + 1.6*sin(v*5.0-t*2.8) + .67*sin(v*11.0+u*6.0+t*1.6);
-	return .71+.20*sin(f)+.12*sin(1.87*f+v*8.0)+.065*sin(3.61*f+v*17.0-t*7.0);
+uniform sampler2D paths : filter_linear,repeat_disable;
+uniform sampler2D grains : filter_linear,repeat_enable;
+uniform sampler2D sky_map : source_color,filter_linear,repeat_disable;
+const bool HIGH_VIEW = false;
+
+float sat7(float f){return clamp(f,0.,1.);}
+float fall7(float d,float k){return exp(-abs(d)*k);}
+float sq7(float x){return x*x;}
+float gate7(float d,float width){return exp(-sq7(d*width));}
+
+// Same luminous disk sampled at successive intersections of the bent ray.
+// Later passes are seen through the thinner outer bands of the first one.
+vec4 emission7(float u,float phi,float x,float incl,float turn,float order){
+ float R=1./max(.001,u);
+ float inner=2.694;
+ float outer=HIGH_VIEW?8.37:9.16;
+ if(R<inner-.31||R>outer+1.)return vec4(.0);
+ float a=atan(cos(phi)/cos(incl),sin(phi)*x+.00001);
+ float lane=log(R/inner);
+ float speed=pow(inner/R,1.49);
+ float orbit=a*.159154943+turn*(.22+.662*speed);
+ float warm=pow(sat7(1.-lane*.72),1.11);
+ vec2 f=vec2(orbit*3.+.077*lane,lane*2.73+.084*turn);
+ vec3 g=texture(grains,f).rgb;
+ vec3 n=texture(grains,vec2(orbit*7.,lane*7.2-.26*turn)+.057*g.gr).rgb;
+ float turbulence=.51*g.b+.37*n.g+.12*g.r;
+ float width=sat7(R*.018);
+ float track=R+.198*(g.g-.5)+.091*(n.b-.5);
+ float alpha=smoothstep(inner-.168-width*.39,inner+.18+width,track);
+ alpha*=1.-smoothstep(outer-3.93,outer+.237,track);
+ float swirl=.044*sin(4.*a+32.*lane+turn*3.)+.074*(n.b-.57);
+ float filaments=.5+.5*sin(96.*(lane+swirl*.296)+2.*g.r+3.4*turn);
+ float ring=fall7(lane-.128+.017*g.b,26.)+.59*fall7(lane-.319+.022*n.g,17.);
+ float knots=sat7((turbulence-.29)*2.18);
+ float approaching=sat7(.5-.55*cos(a)*cos(incl));
+ float asym=.593+1.13*pow(approaching,1.8);
+ float heat=(.543+.398*filaments+.387*ring+knots*knots*.73)*(.52+.71*warm);
+ heat*=asym*(1.+.34*surge)*(.68+.32*pinch);
+ vec3 rim=HIGH_VIEW?vec3(.154,.078,.462):vec3(.471,.052,.014);
+ vec3 body=HIGH_VIEW?vec3(.512,.277,.997):vec3(1.,.382,.075);
+ vec3 hot=HIGH_VIEW?vec3(.344,.842,1.):vec3(1.,.793,.384);
+ vec3 c=mix(rim,body,sat7(heat*.833+.12*knots));
+ c=mix(c,hot,sat7(heat-.84));
+ c=mix(c,vec3(1.,.966,.913),sat7(.6*(heat-1.69)));
+ float teeth=pow(1.-abs(sin(53.*lane+swirl*3.+.88*turn)),3.);
+ c*=.538+.322*knots+.217*teeth+.221*filaments+.125*warm;
+ c+=body*(.251+.29*knots)*ring;
+ alpha*=sat7(.558+.357*warm+.152*knots);
+ return vec4(c,alpha*(1.-.126*order));
 }
-float glow(float x) { return 1./(1.+x*x); }
+
 void fragment(){
-	vec2 p=(UV-.5)*vec2(8.4,4.9);
-	float r=length(p);
-	float az=atan(p.y,p.x+.00002);
-	float ax=abs(p.x);
-	float side=clamp(.81-.21*p.x,.38,1.32);
-	float hole=1.-smoothstep(.94,1.01,r);
-	float envelope=glow((r-1.08)*2.54);
-	float g=exp(-max(0.0,r-1.0)*1.48);
-	float shade=.08+.10*sin(az*6.0-r*18.0+age*3.5);
-	float photon=glow((r-1.013)*58.)+.43*glow((r-1.02)*18.);
-	vec3 void_tint=vec3(.011,.004,.038)+vec3(.061,.014,.15)*pow(min(1.,r),7.);
-	float y=p.y-.222+.096*min(ax,2.75);
-	float bend=pow(max(0.,1.0-ax*ax*.372),.68);
-	float reach=sqrt(max(.01,1.0-p.x*p.x*.084));
-	float thickness=(.195+.038*surge)*reach+.020;
-	float plume=1.-smoothstep(2.21,3.44,ax);
-	float lobe=(y+1.399*bend)/thickness;
-	float echo=(y-1.016*bend)/(thickness*.68);
-	float haze_top=glow(lobe*1.14)*filament(lobe*.19,az,age);
-	float haze_low=glow(echo*1.52)*filament(echo*.17,az,-age);
-	float warp=plume*side*(haze_top*1.91+haze_low*.69)*(1.0-hole);
-	float front=y/thickness;
-	float radius=sqrt(p.x*p.x+front*front*.32);
-	float band=glow(front*1.60)*1.61+.33*glow(front*.68);
-	float short_edge=smoothstep(.84,2.41,ax);
-	float flare=band*plume*side*filament(front*.19,ax*1.37,age)*(.72+.38*short_edge);
-	float jets=glow((y-.033*sin(4.*p.x+age)) * 28.)*.39*(1.-smoothstep(2.69,4.10,ax));
-	float matter=warp+flare+jets;
-	float filament_heat=filament(r,az,age)*(.35+pinch*.20);
-	float hot=glow((r-1.15)*9.4)*filament_heat;
-	// Compress peaks before the engine bloom pass. Thin nested wakes
-	// should stay honey-gold even where the folded arcs cross the disc.
-	vec3 violet = vec3(.38,.116,.76)*g*(.78+shade)+vec3(.43,.085,.56)*envelope;
-	vec3 emission=mix(violet,void_tint,hole);
-	emission+=vec3(.27,.095,.53)*glow(front*.62)*plume;
-	float stream=matter+hot+photon*.91+surge*.14*glow(front*5.);
-	float ripples=.20+.80*filament(radius*.68,az,age*1.75);
-	stream*=mix(1.,ripples,.49);
-	vec3 metal=mix(vec3(.96,.32,.097),vec3(1.,.76,.322),smoothstep(.1,1.3,stream));
-	metal=mix(metal,vec3(1.,.97,.77),smoothstep(1.32,3.42,stream));
-	emission=mix(emission,metal,1.-exp(-1.96*stream));
-	float alpha = clamp(hole + .96*envelope + matter*1.81 + g*.61 + glow(front*.69)*.50*plume,0.,1.);
-	alpha*=1.-smoothstep(.82,1.,max(abs(UV.y-.5),abs(UV.x-.5))*2.);
-	COLOR=vec4(emission,density*alpha);
+ vec2 p=(UV-.5)*vec2(8.4,4.9);
+ float r=max(.0002,length(p));
+ vec2 n=p/r;
+ float phi=atan(n.y,n.x+.00001);
+ float incl=HIGH_VIEW?.461+.071*pinch:.139+.027*pinch;
+ float crossing=atan(sin(incl),n.y*cos(incl));
+ vec4 u=texture(paths,vec2(r/5.12,(.5+256.*crossing/3.14159265)/257.));
+ float turn=age*.318;
+ vec4 front=emission7(u.r,crossing,n.x,incl,turn,.0);
+ vec4 back=emission7(u.g,crossing+3.14159265,n.x,incl,turn,1.);
+ vec4 inner=emission7(u.a,crossing+6.28318531,n.x,incl,turn,2.);
+ float dark=1.-smoothstep(.989,1.006,r);
+ float ring=fall7(r-1.008,66.)+.49*fall7(r-1.034,34.);
+ float haze=fall7(r-1.083,2.59);
+ vec2 uv1=vec2(.517,.449)+n*.214*sin(max(u.b,.0)*1.32)+p*.056;
+ vec3 field=texture(sky_map,clamp(uv1,vec2(.002),vec2(.998))).rgb;
+ vec3 deep=mix(vec3(.037,.018,.094)+field*.659,vec3(.001,.001,.008),dark);
+ vec3 tint=HIGH_VIEW?vec3(.417,.213,.969):vec3(.876,.328,.113);
+ vec3 line=HIGH_VIEW?vec3(.451,.867,1.):vec3(1.,.791,.389);
+ vec3 c=deep+tint*haze*.312*(1.-dark)+line*ring*.79;
+ float alpha=sat7(dark+.839*haze+.376*ring);
+ for(int i=0;i<3;i++){
+  vec4 gas=i==0?inner:(i==1?back:front);
+  c=mix(c,gas.rgb,gas.a);
+  alpha=max(alpha,gas.a);
+ }
+ // Sparse, turbulent wakes above and below the hot plasma sheet.
+ float rad=abs(p.x);
+ float y=p.y-(HIGH_VIEW?.534:.131)*sqrt(max(.0,3.24-p.x*p.x));
+ float wind=gate7(y,HIGH_VIEW?1.96:3.7)*(1.-smoothstep(2.38,4.047,rad));
+ float softness=wind*(.28+.33*front.a);
+ c+=tint*softness*(.27+.501*pinch);
+ alpha=max(alpha,softness);
+ // At rest retain a thin luminous rim rather than a black speck over
+ // a bright galaxy. Fade it as soon as the disk grows to full scale.
+ float edge7=fall7(r-1.069,12.1)*(1.-pinch);
+ c+=line*edge7*.763;
+ // The shadow is behind the near-side disk, not a filter on its light.
+ c*=1.-dark*gate7(r,1.11)*.71*(1.-front.a);
+ alpha=max(alpha,.97*edge7);
+ float frame=1.-smoothstep(.816,.998,max(abs(UV.x-.5),abs(UV.y-.5))*2.);
+ COLOR=vec4(c,sat7(alpha*density*(1.+dark*.42+.27*(1.-pinch)))*frame);
 }
 """
+static var _c7_paths: ImageTexture
+static func _c7_tables() -> ImageTexture:
+	if _c7_paths==null:
+		var bytes := FileAccess.get_file_as_bytes("res://astra_regent/vfx/c7_orbits.f32")
+		var solution := Image.create_from_data(1024,257,false,Image.FORMAT_RGBAF,bytes)
+		_c7_paths=ImageTexture.create_from_image(solution)
+	return _c7_paths
 
 class Contact:
+	var release := Vector3(0.,0.,-1.)
 	var pos: Vector2
 	var index: int
 	var age := 0.0
@@ -246,7 +305,6 @@ var _galaxy_size := 0.0
 var _galaxy_roll := 0.0
 var _galaxy_depth := 0.0
 var _galaxy_gain := 0.0
-var _galaxy_sink := 0.0
 var _blast_age := 8.0
 var _refund_age := 8.0
 var _step_age := 8.0
@@ -256,7 +314,9 @@ var _actor := Transform2D.IDENTITY
 var _unit := 1.0
 var _area := Vector2(1920,1080)
 var _focus := Vector2(1430,294)
-var _dial := Vector2(480,344)
+var _cp_adding := false
+const SKYWAY := preload("res://astra_regent/scripts/astra_cp_orbit.gd")
+var _skyway: Node2D
 var _sky_alpha := 0.0
 var _moon_alpha := 0.0
 var _ring_alpha := 0.0
@@ -315,6 +375,8 @@ func _exit_tree() -> void:
 	_fx = null
 
 func clear_fx() -> void:
+	_cp_adding=false
+	if is_instance_valid(_skyway):_skyway.call("sleep_now")
 	_hole = 0
 	_slots = 0
 	_other.clear()
@@ -328,7 +390,6 @@ func clear_fx() -> void:
 	_dust_release = -1.0
 	_dust_since_hit = 8.0
 	_galaxy_gain = 0.0
-	_galaxy_sink = 0.0
 	_blast_age = 8.0
 	_refund_age = 8.0
 	_step_age = 8.0
@@ -408,17 +469,15 @@ func _update_canvas() -> void:
 	# for the event horizon when Black Hole is present.
 	_galaxy_gain = 0.0
 	if _dust_x>0 and _dust_left>0.0:
-		var rise := smoothstep(0.,.44,_dust_age)
+		var rise := smoothstep(0.,.21,_dust_age)
 		var end := smoothstep(0.,.88,_dust_release)
 		var charge := minf(float(_dust_hits)/8.,1.)
-		_galaxy_gain = smoothstep(0.,.15,_dust_age)*smoothstep(0.,.68,_dust_left)
-		_galaxy_sink = smoothstep(.035,.74,_blast_age)*end if has_hole and _blast_age<=_dust_release+.08 and _dust_release>=0. else 0.
+		_galaxy_gain = smoothstep(-.028,.096,_dust_age)*smoothstep(0.,.68,_dust_left)
 		_galaxy_roll = -.174+.035*sin(_dust_age*1.6)-.066*end
 		_galaxy_depth = .29+.068*rise+.028*sin(.91*_dust_age)+.08*end
-		_galaxy_size = minf(view.x*.491,view.y*.87)*(.48+.49*rise+.085*charge+.08*end)*(1.-.76*_galaxy_sink)
+		_galaxy_size = minf(view.x*.491,view.y*.87)*(.69+.28*rise+.085*charge+.08*end)
 		var nx := .607 if has_hole else .652
 		_galaxy_pos = Vector2(view.x*nx,view.y*(.222-.013*rise+.015*end))
-		_galaxy_pos = _galaxy_pos.lerp(_focus,_galaxy_sink)
 		_sky_alpha = maxf(_sky_alpha, (.74+.125*_tier)*_galaxy_gain)
 	_moon_alpha = 0.0
 	_ring_alpha = 0.0
@@ -427,22 +486,28 @@ func _update_canvas() -> void:
 		if _hole==0:
 			_moon_alpha *= maxf(_expand,_heat)
 	if has_orbit:
-		_ring_alpha = smoothstep(0,.14,_orbit_age)
+		_ring_alpha = 1. if _cp_adding or not _other.is_empty() else smoothstep(0,.14,_orbit_age)
 		if _slots==0:
 			_ring_alpha *= _link
 	var r0 := 28.0+3.0*_tier
-	var max_r := (79.0+18.0*_tier)*minf(1.,view.y/1060.)
+	var max_r := (93.0+21.0*_tier)*minf(1.,view.y/1060.)
 	_lens_r = lerpf(r0,max_r,plunge)*(1.0+.07*sin(16.0*_blast_age)*_heat)
-	_focus = Vector2(view.x*.739,clampf(base.y-448.0,165.,view.y*.36))
+	_focus = Vector2(view.x*.739,clampf(base.y-448.0,view.y*.293,view.y*.36))
 	# Keep the local sky and a separate lens for each other player.
 	var lane := int(_fx.get_meta("astra_lane", 0))
 	if lane > 0:
 		_sky_alpha = 0.0
 		_lens_r *= 0.68
 		_focus.x = view.x * float([0.60, 0.88, 0.49][(lane - 1) % 3])
-	# The base game's power name rises through the air above the actor.
-	var launch := smoothstep(0.,.22,_orbit_age)*(1.-smoothstep(.86,1.43,_orbit_age))
-	_dial = Vector2(clampf(base.x+22.,162.,view.x-162.),maxf(192.,base.y-375.-41.*_link-78.*launch))
+	if _ring_alpha>.002:
+		if not is_instance_valid(_skyway):
+			_skyway=SKYWAY.new()
+			_skyway.name="AstraOrbitalArc"
+			add_child(_skyway)
+			_skyway.call("bind_actor",_fx,_halo)
+		_skyway.transform=_actor
+		_skyway.call("sync",_clock,_tier,_slots,_other,_orbit_age,_step_age,_refund_age,_ring_alpha,_link,_heat)
+	elif is_instance_valid(_skyway) and _skyway.visible:_skyway.call("sleep_now")
 	if _sky_alpha > .012:
 		if not is_instance_valid(_clouds):
 			_clouds = _plane("AstraCosmosClouds",CLOUD_SHADER)
@@ -457,8 +522,9 @@ func _update_canvas() -> void:
 		cloud_mat.set_shader_parameter("blush",dusk)
 		if _galaxy_gain>.0:
 			cloud_mat.set_shader_parameter("galaxy",GALAXY)
+			cloud_mat.set_shader_parameter("nursery",_c7_emission())
 			cloud_mat.set_shader_parameter("stage",Vector4(_galaxy_pos.x/view.x,_galaxy_pos.y/(view.y*.674),view.x/(view.y*.674),_galaxy_size/(view.y*.674)))
-			cloud_mat.set_shader_parameter("spin",Vector4(_galaxy_roll,_galaxy_depth,_galaxy_sink,minf(_dust_hits*.125,1.)))
+			cloud_mat.set_shader_parameter("spin",Vector4(_galaxy_roll,_galaxy_depth,0.,minf(_dust_hits*.125,1.)))
 		cloud_mat.set_shader_parameter("stellar",Vector4(_dust_age,_galaxy_gain,_dust_since_hit,float(_tier)))
 		_clouds.show()
 	elif is_instance_valid(_clouds):
@@ -466,10 +532,14 @@ func _update_canvas() -> void:
 	if _moon_alpha > .01:
 		if not is_instance_valid(_disc):
 			_disc = _plane("AstraCosmosDisc",LENS_SHADER)
+			var optics := _disc.material as ShaderMaterial
+			optics.set_shader_parameter("paths",_c7_tables())
+			optics.set_shader_parameter("grains",load("res://astra_regent/vfx/rp_v3_v5_turbine.png"))
+			optics.set_shader_parameter("sky_map",GALAXY)
 		_disc.size = Vector2(8.4,4.9)*_lens_r*_unit
 		_disc.pivot_offset = _disc.size*.5
 		_disc.position = _focus*_unit-_disc.pivot_offset
-		_disc.rotation = -.225-.091*plunge+.029*sin(_clock*1.07)
+		_disc.rotation = -.116-.054*plunge+.021*sin(_clock*1.07)
 		var lens_mat := _disc.material as ShaderMaterial
 		lens_mat.set_shader_parameter("age",_clock)
 		lens_mat.set_shader_parameter("density",_moon_alpha)
@@ -505,123 +575,6 @@ func _ellipse(layer: Node2D, p: Vector2, axes: Vector2, tilt: float, c: Color, w
 		points.append(p+(Vector2.from_angle(TAU*float(j)/60.)*axes).rotated(tilt))
 	layer.draw_polyline(points,c,w,true)
 
-func _crystal(p: Vector2, a: float, lit: bool, scale_factor: float, spark: float, index: int) -> void:
-	var c := ICE if index%2==0 else GOLD
-	var size := 14.0*scale_factor
-	var hue := c if lit else Color("7c7899")
-	_light(self,p,Vector2(71,71)*scale_factor,c,a*((.71 if lit else .20)+spark*.44))
-	# Dark enamel mounts and a thin, bright north edge keep unlit cells distinct.
-	draw_circle(p,size+3.,Color(NIGHT,a))
-	draw_arc(p,size+1.,0,TAU,24,Color(GOLD,a*.88),2.,true)
-	draw_arc(p,size+4.,3.58,5.92,11,Color(WHITE,a*.98),1.63,true)
-	draw_circle(p,size*.84,Color(hue,a*(.92 if lit else .28)))
-	draw_circle(p+Vector2(-2.,3.)*scale_factor,size*.53,Color(NIGHT,a*(.27 if lit else .87)))
-	if lit:
-		_glint(self,p,size*(1.17+.47*spark),-.21,WHITE,a)
-		_glint(self,p+Vector2(10,-13),size*.46,.27,WHITE,a)
-	else:
-		draw_circle(p-Vector2(3,4)*scale_factor,size*.20,Color(WHITE,a*.58))
-
-func _draw_orbit() -> void:
-	var a := _ring_alpha
-	var rock := _link
-	var wind := smoothstep(.0,.68,_refund_age)
-	var flash := smoothstep(0,.08,_step_age)*(1.-smoothstep(.075,.435,_step_age))
-	var radius := 124.0+rock*71.0
-	var phase := _clock*.45+TAU*wind
-	var pt := _dial
-	var sun := pt+Vector2(0.,-7.)
-	_light(self,sun,Vector2(222,88),BLUE,a*(.18+.52*rock))
-	_light(self,sun,Vector2(120,72),GOLD,a*(.23+.78*rock))
-	# A fine dotted ecliptic and two precessing meridians. The four sockets
-	# occupy fixed angular addresses, even while the armillary turns beneath.
-	var tilt := -.122+.073*sin(_clock*.81)
-	var axes := Vector2(radius,33.+rock*31.)
-	_ellipse(self,pt,axes,tilt,Color(GOLD,a*.83),2.)
-	_ellipse(self,pt,axes*Vector2(.95,.82),tilt,Color(ICE,a*.49),1.2)
-	if rock>.005:
-		var twist := .48*sin(_clock*1.99+2.*PI*wind)
-		_ellipse(self,sun,Vector2(radius*.7,48.),twist+.31,Color(WHITE,a*rock*.92),2.2)
-		_ellipse(self,sun,Vector2(radius*.47,76.),-twist-.59,Color(ICE,a*rock*.75),1.9)
-		_ellipse(self,sun,Vector2(radius*.80,54.),-twist-.41,Color(GOLD,a*rock*.85),1.6)
-		for i in range(18+_tier*8):
-			var theta := float(i)*2.39996+phase*1.7
-			var bead := sun+(Vector2.from_angle(theta)*Vector2(radius*1.22,74.)).rotated(tilt)
-			draw_circle(bead,1.5+float(i%3)*.62,Color(WHITE,a*rock*.81))
-	for i in range(2):
-		var q := pt+(Vector2.from_angle(phase+i*PI)*axes).rotated(tilt)
-		var tint := ICE if i==0 else GOLD
-		_light(self,q,Vector2(37,37),tint,a*.8)
-		_glint(self,q,10.+7.*rock,PI*.5+tilt,tint,a)
-	_glint(self,sun,17.+32.*rock+11.*flash,.29,GOLD,a)
-	_glint(self,sun,11.+17.*rock+8.*flash,.94,WHITE,a)
-	if rock>.02:
-		_light(self,sun,Vector2(165,12)*rock,WHITE,a*.65*rock)
-	for i in range(4):
-		var theta := PI*1.5+(float(i)-1.5)*.792
-		var loc := pt+(Vector2.from_angle(theta)*axes).rotated(tilt)
-		var lit := (i<4-_slots and _slots>0) or (_refund_age<.32)
-		var spike := maxf(_shine,flash if i==3-_slots else 0.)
-		_crystal(loc,a,lit,1.0+.29*rock+.12*spike,spike,i)
-	# Additional Orbit instances may be applied on different plays. Never
-	# combine their charge counts or let them obscure the combatant.
-	for j in range(mini(3,_other.size())):
-		var loc := pt+Vector2(0,-93.-22.*j-17.*rock)
-		draw_line(loc-Vector2(39,0),loc+Vector2(39,0),Color(GOLD,a*.48),1.9,true)
-		for i in range(4):
-			var q := loc+Vector2(24.*(float(i)-1.5),0)
-			draw_circle(q,7.,Color(NIGHT,a))
-			draw_arc(q,6.,0,TAU,15,Color(GOLD,a*.87),1.5,true)
-			if i<4-_other[j]:
-				_glint(self,q,8.,.25,ICE,a)
-
-# Each trajectory is drawn as an animated band of rays and grains. They
-# represent one strike. Nothing on the path can callback into battle state.
-func _filament(a: Vector2, b: Vector2, c: Vector2, d: Vector2, color: Color, fade: float, tail: float, tip: float, thickness: float, seed: float, fall: float = -1.) -> void:
-	if fade<.015 or tip-tail<.01:
-		return
-	var samples := 15+5*_tier
-	var points := PackedVector2Array()
-	var colors := PackedColorArray()
-	var aura := PackedColorArray()
-	var edge := PackedVector2Array()
-	var amount := clampf(fade,.0,1.)
-	for i in range(samples+1):
-		var k := float(i)/samples
-		var at := lerpf(tail,tip,k)
-		var p := a.bezier_interpolate(b,c,d,at)
-		var opacity := pow(k,.31 if fall>=0. else .64)*amount
-		var shade := color.lerp(WHITE,k*.83)
-		points.append(p)
-		colors.append(Color(shade,opacity))
-		aura.append(Color(color,(.39 if fall>=0. else .23)*opacity))
-		edge.append(p+Vector2(13.*sin(7.3*at+seed),14.*cos(6.1*at-seed))*thickness*sin(k*PI))
-	draw_polyline_colors(points,aura,26.*thickness,true)
-	draw_polyline_colors(points,colors,4.6*thickness,true)
-	draw_polyline_colors(edge,colors,1.65*thickness,true)
-	if fall>=0.:
-		# The first image already touches the real target. A moving packet
-		# of gold races down the remaining wake on the next few frames.
-		var packet := lerpf(.19,1.,smoothstep(.0,.365,fall))
-		var head := a.bezier_interpolate(b,c,d,packet)
-		var flare := amount*(1.-smoothstep(.25,.55,fall))
-		_light(self,head,Vector2(88,88),GOLD,flare)
-		_glint(self,head,35.,seed+fall,WHITE,flare)
-		for i in range(12+_tier*8):
-			var f := fposmod(i*.75488+fall*1.92,1.)
-			var q := a.bezier_interpolate(b,c,d,f)
-			var offset := Vector2.from_angle(2.39*i+seed)*(9.+float(i%6)*7.)
-			_glint(self,q+offset,4.+float(i%5)*1.64,seed+i,GOLD,amount*sin(f*PI))
-	if _tier>0:
-		for i in range(samples):
-			var f := fposmod(i*.618+seed+_clock*.91,1.)
-			var at := lerpf(tail,tip,f)
-			var p := a.bezier_interpolate(b,c,d,at)
-			var q := p+Vector2.from_angle(i*2.39+seed)*(4.+float(i%7)*5.5)*thickness
-			draw_circle(q,1.22+float(i%4)*.45,Color(WHITE,amount*sin(f*PI)))
-	_glint(self,points[-1],20.*thickness,.35+seed,WHITE,amount)
-	_light(self,points[-1],Vector2(65,65)*thickness,color,amount*.85)
-
 func _palm(tint: Color) -> void:
 	_flick_age = 0.0
 	_flick_color = tint
@@ -634,6 +587,7 @@ func begin_cast(card_id: String, tier: int, compact: bool = false, star_x: int =
 		return
 	match card_id:
 		"orbit":
+			_cp_adding=_slots>0 and is_instance_valid(_skyway) and _skyway.visible
 			_orbit_age = 0.0
 		"black_hole":
 			_hole_age = 0.0
@@ -658,6 +612,7 @@ func hit(card_id: String, hit_pos: Vector2, step: int, primary: bool) -> void:
 		if primary:
 			_palm(IRIS if gravity else GOLD)
 		return
+	var disk_release := Vector3(0.,0.,-1.) if gravity else _c7_detach(maxi(1,step))
 	if gravity:
 		if primary:
 			_blast_age = 0.0
@@ -675,6 +630,7 @@ func hit(card_id: String, hit_pos: Vector2, step: int, primary: bool) -> void:
 	var e := Contact.new()
 	e.index = maxi(1,step)
 	e.pos = hit_pos
+	e.release = disk_release
 	e.gravity = gravity
 	e.duration = .74 if gravity else .48
 	if _events.size() >= 18:
@@ -682,7 +638,7 @@ func hit(card_id: String, hit_pos: Vector2, step: int, primary: bool) -> void:
 	_events.append(e)
 	_wake()
 
-func orbit_refund(amount: int) -> void:
+func orbit_refund(amount: int,instance: int = 0) -> void:
 	if amount <= 0:
 		return
 	if _compact:
@@ -690,6 +646,7 @@ func orbit_refund(amount: int) -> void:
 		return
 	_refund_age = 0.0
 	_wake()
+	if is_instance_valid(_skyway):_skyway.call("credit",instance,amount)
 
 func finish(card_id: String) -> void:
 	if card_id == "stardust" and _dust_x>0 and _dust_left>0.0 and _dust_release<0.:
@@ -721,7 +678,7 @@ func _process(delta: float) -> void:
 	if not active and _slots==0 and _hole==0:
 		clear_fx()
 		return
-	if not active:
+	if not active and _slots==0:
 		_rest_dt += delta
 		if _rest_dt < .048:
 			return
@@ -737,7 +694,7 @@ func _star_point(phase: float, r: float, height: float) -> Vector2:
 	return _galaxy_pos + v.rotated(_galaxy_roll)*(_galaxy_size*proj)
 
 func _draw_constellations(view: Vector2) -> void:
-	var gain := _galaxy_gain*(.55+.225*_tier)*(1.-_galaxy_sink*.77)
+	var gain := _galaxy_gain*(.55+.225*_tier)
 	var t := _dust_age
 	var after := smoothstep(.0,.92,_dust_release)
 	var surge := exp(-_dust_since_hit*7.0)
@@ -747,20 +704,19 @@ func _draw_constellations(view: Vector2) -> void:
 	# Faint, slowly precessing stellar diffraction in front of the dust.
 	for k in range(4):
 		var axis := Vector2.from_angle(tilt+.5*PI*k)
-		var length_px := (196.0 if k%2==0 else 79.0)*gain*(1.+.17*surge+.26*after)
+		var length_px := (53.0 if k%2==0 else 29.0)*gain*(1.+.17*surge+.26*after)
 		var w := axis.orthogonal()*(2.0+surge)
 		var p := _galaxy_pos
 		draw_colored_polygon(PackedVector2Array([p-w,p+axis*length_px,p+w]),Color(WHITE,beam*.74))
 	if _tier==0:
 		return
-	var sweep := .69*smoothstep(0.,.54,t)+1.08*_galaxy_sink
-	var born := 1.0-smoothstep(0.,.46,t)
+	var sweep := .69*smoothstep(0.,.54,t)
 	var density := 50+_tier*35
 	for i in range(density):
 		var seed := float(i)
 		var r := .128+.824*fposmod(seed*.618034,.9999)
 		var omega := .23+.55*exp(-r*4.)+.09*sin(seed*456.81)
-		var a := (float(i%3)*TAU/3.)+2.73*log(.112+r)+.24*r-.46+t*omega+sweep-.69
+		var a := (float(i%3)*TAU/3.)+2.73*log(.112+r)+.24*r-.46-t*omega*7.1-sweep+.69
 		var vertical := .085*sin(5.7*seed+.63*t)
 		var p := _star_point(a,r,vertical)
 		if p.x<3. or p.x>view.x-3. or p.y<view.y*.086 or p.y>view.y*.51:
@@ -775,65 +731,18 @@ func _draw_constellations(view: Vector2) -> void:
 			_light(self,p,Vector2.ONE*extent*5.1,shade,intensity*.52)
 		else:
 			draw_circle(p,maxf(.7,extent*.39),Color(shade,intensity),true,-1.,true)
-		if i%4==0 or born>.05 or _galaxy_sink>.05:
-			var head := p
-			for j in range(1,5):
-				var u := j*.25
-				var q := _star_point(a-u*(.034+.20*born+.63*_galaxy_sink+.09*after),r*(1.+_galaxy_sink*u*.29),vertical)
-				draw_line(head,q,Color(shade,intensity*(1.-u*.91)*.71),1.45,true)
-				head = q
 
 func _draw() -> void:
 	if _compact:
 		return
 	draw_set_transform(Vector2.ZERO,0,Vector2.ONE*_unit)
-	var hand := (_actor*PALM)/_unit
-	var view := _area/_unit
-	var dust := smoothstep(.0,.14,_dust_age)*smoothstep(.0,.46,_dust_left)
 	var swirl := maxf(_expand,_heat)
-	# Shared upper stream. It starts on the sun of the orrery if one exists,
-	# otherwise the hand. Only gravity can bend it toward the event horizon.
-	var elevated := _ring_alpha>.01
-	var start := _dial if elevated else hand
-	var end := _focus+Vector2(-_lens_r*1.18,.45*_lens_r) if _moon_alpha>.0 else Vector2(view.x*.815,_dial.y-68.)
 	if _galaxy_gain>.004:
-		_draw_constellations(view)
-		var knot := _star_point(3.48+.21*sin(_dust_age*1.85),.182,-.014)
-		end = end.lerp(knot,smoothstep(.0,.34,_galaxy_gain)*(1.-_galaxy_sink))
-	var bridge := maxf(dust,swirl)
-	bridge *= 1.-.46*_galaxy_gain
-	if bridge>.015:
-		var y := clampf(_dial.y-193.,124.,view.y*.33)
-		var sweep := smoothstep(.0,.33,minf(_dust_age,minf(_hole_age,_blast_age)))
-		for j in range(1+_tier):
-			var offset := float(j)*45.
-			var tone := GOLD if j==0 else (ROSE if j==1 else ICE)
-			var bend := Vector2(start.x+180.,y+offset-35.)
-			var far := Vector2(end.x-225.-offset,y-28.+sin(_clock*2.+j)*62.)
-			var tail := maxf(.0,sweep-.84-float(j)*.05)
-			_filament(start,bend,far,end,tone,bridge*(.95-.17*j),tail,sweep,.71-.12*j,2.5*j)
-		for k in range(18+19*_tier):
-			var u := fposmod(.61803399*k+.56*_clock+.17*swirl,1.)
-			var q := start.bezier_interpolate(Vector2(start.x+195.,y),Vector2(end.x-285.,y+35.),end,u)
-			q += Vector2.from_angle(k*2.39+_clock*.58)*(21.+float(k%7)*14.)*sin(PI*u)
-			var a := bridge*sin(u*PI)
-			_glint(self,q,3.7+float(k%5)*1.96,_clock+.6*k,WHITE if k%2==0 else GOLD,a)
-	if _ring_alpha>.012:
-		_draw_orbit()
-		var orb := minf(_refund_age,_orbit_age)
-		if orb<.80:
-			var rise := smoothstep(.0,.44,orb)
-			var lag := smoothstep(.16,.80,orb)
-			var flash := _ring_alpha*(1.-smoothstep(.44,.80,orb))
-			var f := _dial+Vector2(177.,-65.)
-			var g := hand+Vector2(172.,-58.)
-			if _refund_age<_orbit_age:
-				_filament(_dial,f,g,hand,ICE,flash,lag,rise,1.43,1.6)
-			else:
-				_filament(hand,g,f,_dial,GOLD,flash,lag,rise,.92,.4)
+		_draw_constellations(_area/_unit)
+		_c7_load_arm()
 	if _moon_alpha>.01 and swirl>.015:
 		var r := _lens_r
-		var theta := -.225-.091*swirl+.029*sin(_clock*1.07)
+		var theta := _disc.rotation if is_instance_valid(_disc) else -.126
 		for k in range(15+18*_tier):
 			var phase := fposmod(k*.3877+_clock*.52+.24*_heat,1.)
 			var angle := .87*k+.83*_clock+3.4*phase
@@ -847,41 +756,6 @@ func _draw() -> void:
 			draw_line(_focus+v,_focus+q,Color(tone,.65*brightness),1.4,true)
 			if k%3==0:
 				_glint(self,_focus+q,6.+float(k%5),angle,tone,brightness)
-	for e in _events:
-		var u := e.age/e.duration
-		var target := (_actor*e.pos)/_unit
-		var s := float(e.index)
-		if e.gravity:
-			# Across a group, one lens pulse collects separate target streams.
-			var side := 1.0 if target.x>_focus.x else -1.0
-			var anchor := _focus+Vector2(side*_lens_r*.88,-side*_lens_r*.32)
-			var gate := anchor+Vector2(side*188.,115.)
-			var bow := target+Vector2(side*125.,-207.)
-			var head := .16+.84*smoothstep(.0,.60,u)
-			var tail := smoothstep(.09,.98,u)
-			var a := (1.-smoothstep(.48,.98,u))*(.6+.2*_tier)
-			_filament(target,bow,gate,anchor,IRIS,a,tail,head,1.14,target.x*.013)
-			if _tier>0:
-				_filament(target+Vector2(-side*40.,0.),bow-Vector2(side*172.,0.),gate,anchor,ROSE,a*.83,tail,head,.53,target.y*.02)
-		else:
-			var side := 1.0 if e.index%2==0 else -1.0
-			var variance := sin(s*2.4)
-			var x := clampf(target.x+side*239.+variance*167.,view.x*.352,view.x*.944)
-			var source := Vector2(x,view.y*(.149+.065*fposmod(s*.618,1.)))
-			if _galaxy_gain>.01:
-				var azimuth := (.54 if e.index%2==0 else 2.51)+.42*variance
-				var launch := _star_point(azimuth,.28+.184*fposmod(s*.618,1.),-.041)
-				source = Vector2(clampf(launch.x,view.x*.335,view.x*.926),clampf(launch.y,view.y*.118,view.y*.339))
-			if _moon_alpha>.0 and source.distance_to(_focus)<_lens_r*1.58:
-				source = _focus+Vector2(side*_lens_r*1.82,-side*_lens_r*.47)
-			var bend := source+Vector2(side*234.,86.+39.*variance)
-			var approach := target+Vector2(-side*(151.+74.*variance),-174.)
-			var a := (1.0-smoothstep(.23,.83,u))*(.59+.20*_tier)
-			var hue := GOLD if e.index%3==0 else (ICE if e.index%3==1 else ROSE)
-			_filament(source,bend,approach,target,hue,a,smoothstep(.09,.83,u),1.,1.63,s,u)
-			if _tier>0:
-				_filament(source+Vector2(side*90.,17.),bend+Vector2(-side*142.,-63.),approach,target,GOLD,a*.91,smoothstep(.06,.75,u),1.,.84,-s)
-			_glint(self,source,29.*(1.-u),.27,hue,a)
 	draw_set_transform(Vector2.ZERO)
 
 func _draw_contacts() -> void:
@@ -908,19 +782,17 @@ func _draw_contacts() -> void:
 			continue
 		var p := e.pos
 		var phase := e.index*2.39996
-		var tint := IRIS if e.gravity else (GOLD if e.index%3==0 else (ICE if e.index%3==1 else ROSE))
+		if not e.gravity:
+			_c7_strike(e)
+			continue
+		var tint := IRIS
 		_light(_front,p,Vector2(140,99),tint,.76*a)
 		_light(_front,p,Vector2(142,21),GOLD,.56*a)
-		if e.gravity:
-			var compress := 1.-smoothstep(.0,.52,u)
-			var width := 37.+112.*compress
-			_ellipse(_front,p,Vector2(width,width*.26),-.26,Color(ROSE,a*.87),3.)
-			_ellipse(_front,p,Vector2(width*.83,width*.41),.31,Color(GOLD,a),2.4)
-			_glint(_front,p,19.+34.*(1.-compress),-.27,WHITE,a)
-		else:
-			var flash := 1.-smoothstep(.018,.44,u)
-			_glint(_front,p,68.*flash,phase,tint,a)
-			_glint(_front,p,49.*flash,phase+.83,WHITE,a)
+		var compress := 1.-smoothstep(.0,.52,u)
+		var width := 37.+112.*compress
+		_ellipse(_front,p,Vector2(width,width*.26),-.26,Color(ROSE,a*.87),3.)
+		_ellipse(_front,p,Vector2(width*.83,width*.41),.31,Color(GOLD,a),2.4)
+		_glint(_front,p,19.+34.*(1.-compress),-.27,WHITE,a)
 		for j in range(7+_tier*4):
 			var axis := Vector2.from_angle(phase+j*2.39996)
 			var reach := 51.+float(j%5)*18.
@@ -931,3 +803,119 @@ func _draw_contacts() -> void:
 			_front.draw_line(q,q-axis*14.0,Color(hue,a*.86),1.88,true)
 			if j%2==0:
 				_glint(_front,q,9.0*(1.-u),phase+2.3*u,hue,a)
+
+# Stardust R5. The nursery is a patch of the near spiral arm. Carry one
+# packet across the layer boundary, then move it to the confirmed contact.
+const C7_ICE := true
+const C7_MATTER := preload("res://astra_regent/vfx/rp_v3_c7_sling.png")
+
+func _c7_phase(step: int) -> float:
+	if step==1:return clampf((_dust_age+.018)/.129,.0,1.)
+	return clampf((_dust_since_hit-.056)/.308,.0,1.)
+
+func _c7_lift(u: float) -> float:
+	return pow(clampf((u-.646)/.354,.0,1.),1.43)
+
+func _c7_orbit(step: int, u: float) -> Vector2:
+	var shift := sin(2.399963*step)
+	var winding := minf(1.,u/.789)
+	if C7_ICE:
+		return Vector2(2.176-.638*winding+.059*shift,.233+.288*winding+.021*shift)
+	return Vector2(1.72-.428*winding+.071*shift,.276+.286*winding+.032*shift)
+
+func _c7_site(step: int, u: float) -> Vector2:
+	var orbital := _c7_orbit(step,u)
+	# A target-independent tangent takes the body off the rim. The
+	# destination first enters the path when the real hit is delivered.
+	var fall := _c7_lift(u)
+	var release := Vector2(.119*fall,.147*fall*fall) if C7_ICE else Vector2(.083*fall,.124*fall)
+	return _star_point(orbital.x,orbital.y,.0)+release*_galaxy_size
+
+func _c7_emission() -> Vector4:
+	var pending := _dust_release<0. and _dust_hits<_dust_x
+	var step := _dust_hits+1 if pending else maxi(1,_dust_hits)
+	var u := _c7_phase(step) if pending else 1.
+	var orbital := _c7_orbit(step,u)
+	var v := Vector2.from_angle(orbital.x)*orbital.y
+	var glow := smoothstep(.0,.52,u)*(1.-.65*_c7_lift(u)) if pending else .0
+	return Vector4(v.x,v.y,glow,exp(-_dust_since_hit*12.))
+
+func _c7_detach(step: int) -> Vector3:
+	if _dust_x<=0 or _galaxy_size<=1. or _dust_left<=.0:return Vector3(0.,0.,-1.)
+	var u := _c7_phase(step)
+	var local := _actor.affine_inverse()*(_c7_site(step,u)*_unit)
+	return Vector3(local.x,local.y,u)
+
+func _c7_tile(layer: Node2D, p: Vector2, angle: float, stretch: Vector2, frame: int, a: float) -> void:
+	if frame<0 or frame>=30 or a<.005:return
+	var factor := _unit if layer==self else 1.
+	var span := Vector2(672.,448.)
+	var tile := Vector2(frame%6,floorf(frame/6.))*span
+	layer.draw_set_transform(p*factor,angle,stretch*factor)
+	layer.draw_texture_rect_region(C7_MATTER,Rect2(Vector2(-425.,-291.),span),Rect2(tile,span),Color(1.,1.,1.,a),false,true)
+	layer.draw_set_transform(Vector2.ZERO,.0,Vector2.ONE*factor)
+
+func _c7_load_arm() -> void:
+	if _dust_x<=_dust_hits or _dust_release>=.0:return
+	var step := _dust_hits+1
+	var u := _c7_phase(step)
+	var a := _galaxy_gain*(.6+.198*_tier)*smoothstep(.0,.37,u)
+	if a<.002:return
+	var k := .74+.13*_tier
+	var orbital := _c7_orbit(step,u)
+	var site := _c7_site(step,u)
+	# A short patch of orbiting material folds into the leading mass.
+	# There are no paths, ribbons, or beams to an enemy or to the lens.
+	for j in range(2+_tier):
+		var f := (j+1.)/(3.+_tier)
+		var ang := orbital.x+f*(.54-.226*u)
+		var r := orbital.y+(.024+.043*f)*sin(3.4*j+u*5.5)
+		var q := _star_point(ang,r,.009*cos(j*2.89+u*2.63))
+		q=q.lerp(site,(1.-f*.75)*_c7_lift(u))
+		var size := (.113+.084*f if C7_ICE else .43-.118*f)*k
+		var shade := a*(1.-f*.58)*(1.-.72*u if C7_ICE else .83)
+		_c7_tile(self,q,_galaxy_roll-.36+f*.32,Vector2(size,size*.74),j,shade)
+	var scale_fx := (.31+.444*u if C7_ICE else .36+.45*u)*k
+	var turn := _c7_turn(u)
+	_c7_tile(self,site,turn,Vector2(scale_fx,scale_fx*(1. if C7_ICE else .69)),roundi(4.*u),a)
+
+func _c7_turn(u: float) -> float:
+	return -.19+.27*u+.69*_c7_lift(u) if C7_ICE else .28+.23*u+.48*_c7_lift(u)
+
+func _c7_strike(e: Contact) -> void:
+	var k := .74+.13*_tier
+	var gain := .58+.21*_tier
+	var p := Vector2(e.release.x,e.release.y)
+	var u := e.release.z
+	var flight := (.111-.032*_c7_lift(u) if C7_ICE else .089-.019*_c7_lift(u)) if u>=.0 else .0
+	var d := e.pos-p
+	# Continue along the tangent before gravity takes over. The whole
+	# packet travels, with no visible connection left behind it.
+	var bend := p+Vector2(clampf(54.+d.x*.41,-62.,168.),d.y*.31)
+	if not C7_ICE:bend=p+Vector2(.43*d.x+25.,d.y*.265)
+	if e.age<flight:
+		var t := e.age/flight
+		var h := t*(1.08-.08*t)
+		var q := p.lerp(bend,h).lerp(bend.lerp(e.pos,h),h)
+		var start := _c7_turn(u)
+		var tilt := lerp_angle(start,(bend-p).lerp(e.pos-bend,h).angle(),smoothstep(.0,.61,h))
+		var size := lerpf(.31+.444*u if C7_ICE else .36+.45*u,1.08,h)*k
+		var stretch := Vector2(size,size if C7_ICE else size*(.69+.49*h))
+		var frame := roundi(lerpf(4.*u,9.,h))
+		_c7_tile(_front,q,tilt,stretch,frame,gain)
+	# The back of the wide shower peels off a little later. It shares
+	# one hit, with the leading grains and the dust cloud.
+	if not C7_ICE and flight>.0:
+		for j in range(2):
+			var t := (e.age-.012*j)/(.112+.012*j)
+			if t<.0 or t>=1.:continue
+			var q := p.lerp(e.pos,t)+Vector2(-57.+75.*j,-59.+31.*j)*(1.-t)
+			q.y-=d.y*.46*t*(1.-t)
+			var v := (.56+.16*t)*k
+			_c7_tile(_front,q,d.angle()+.21*(j-.5),Vector2(v,v*.79),roundi(2.+7.*t),gain*.76*(1.-smoothstep(.73,1.,t)))
+	var elapsed := e.age-flight+.013
+	if elapsed>=.0:
+		var frame := 10+floori(elapsed*82.)
+		var facing := -1. if d.x<0. else 1.
+		var fade := 1.-smoothstep(.146,.238,elapsed)
+		_c7_tile(_front,e.pos,.059*sin(e.index*2.4),Vector2(facing,1.)*k,frame,gain*fade)

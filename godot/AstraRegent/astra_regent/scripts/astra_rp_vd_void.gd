@@ -111,6 +111,7 @@ func _sync_rear(delta: float) -> void:
 	var arc := .414+.103*full+.019*lift
 	var tall := clampf((.74+.261*fraction+full*.241)*size,.487,1.083)
 	var fade := _weight*(.758+.159*full+.065*fraction)*(1.-.41*quiet)
+	var stacked := bool(get_parent().get_parent().get_meta("astra_cp_orbit",false))
 	if compact_void:fade*=.18
 	var phase := Vector4(_clock,open,full,discharge)
 	veil.set_shader_parameter("phase",phase)
@@ -121,10 +122,11 @@ func _sync_rear(delta: float) -> void:
 		wing.rotation=side*(.418*(1.-open)+.064*lift-.112*full)
 		wing.position=Vector2(side*27.,-191.+6.*lift)
 		wing.scale=Vector2(side*arc*tall*(.12+.88*open),(.41+.096*full)*tall*(.63+.37*open))
-		wing.modulate=Color(1.,1.,1.,fade)
+		wing.modulate=Color(1.,1.,1.,fade*(.74 if stacked else 1.))
 		wing.visible=is_instance_valid(_back) and not compact_void and fade>.006
 	var k := open*(.637+.349*full+.174*fraction)*size*(1.-.411*quiet)
 	_hole.position=Vector2(.0,-461.+8.*lift+86.*(1.-open))
+	if stacked:k*=.76+.24*full
 	_hole.scale=Vector2(522.,346.)*k/_hole.texture.get_size()
 	_hole.modulate=Color(1.,1.,1.,fade)
 	_hole.visible=not compact_void and k>.006 and fade>.006

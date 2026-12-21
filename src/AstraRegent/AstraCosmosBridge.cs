@@ -25,11 +25,11 @@ internal static class AstraCosmosBridge
         if (Instant || actor.CombatState == null || !actor.IsAlive) return Suspended;
         var powers = actor.Powers;
         int hole = 0, count = 0;
-        Span<int> rings = stackalloc int[4];
+        Span<int> rings = powers.Count <= 16 ? stackalloc int[16] : new int[powers.Count];
         for (int i = 0; i < powers.Count; i++)
         {
             if (powers[i] is BlackHolePower singularity) hole = Math.Max(0, singularity.Amount);
-            else if (powers[i] is OrbitPower { Amount: > 0 } orbit && count < rings.Length)
+            else if (powers[i] is OrbitPower { Amount: > 0 } orbit)
                 rings[count++] = Math.Clamp(orbit.DisplayAmount, 1, 4);
         }
         if (hole == 0 && count == 0) return Empty;
@@ -58,7 +58,8 @@ internal static class AstraCosmosBridge
     [HarmonyPostfix, HarmonyPatch(typeof(PlayerCombatState), nameof(PlayerCombatState.GainEnergy))]
     private static void AfterCredit(PlayerCombatState __instance, int __state)
     {
-        if (OrbitSource.Value?.Owner is not { Player.Character: Regent } owner ||
+        var source = OrbitSource.Value;
+        if (source?.Owner is not { Player.Character: Regent } owner ||
             !ReferenceEquals(owner.Player.PlayerCombatState, __instance) ||
             owner.CombatState is not { } combat || Instant || AstraKillShowPatch.IsTakeoverActive) return;
         int gained = __instance.Energy - __state;
@@ -66,8 +67,22 @@ internal static class AstraCosmosBridge
         Callable.From(() =>
         {
             if (owner.CombatState != combat || Instant || AstraKillShowPatch.IsTakeoverActive) return;
-            NCombatRoom.Instance?.GetCreatureNode(owner)?.Visuals?.GetNodeOrNull("AstraDirector")?
-                .Call("_on_orbit_refund", gained);
+            var node=NCombatRoom.Instance?.GetCreatureNode(owner)?.Visuals?.GetNodeOrNull("AstraDirector");
+            if (node == null) return;
+            // Resolve the instance at presentation time, in exactly ReadPowers' order.
+            // A refunded satellite must never reset the other systems' lights.
+            int index=0;
+            foreach(var power in owner.Powers)
+            {
+                if (power is not OrbitPower { Amount: > 0 }) continue;
+                if (ReferenceEquals(power,source))
+                {
+                    if (node.HasMethod("_on_orbit_credit_at")) node.Call("_on_orbit_credit_at",gained,index);
+                    else node.Call("_on_orbit_refund",gained);
+                    return;
+                }
+                index++;
+            }
         }).CallDeferred();
     }
 }

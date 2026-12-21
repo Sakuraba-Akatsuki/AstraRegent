@@ -361,6 +361,8 @@ func _process(delta: float) -> void:
 	_power=maxf(0.,_power-delta*3.9)
 	while not _events.is_empty() and _clock-float(_events[0].at)>1.58:
 		_events.pop_front()
+	if _mode=="glimmer" and not _compact and _retired<.0 and not _done and _signals.has("draw") and not _signals.has("move"):
+		_stop=maxf(_stop,_clock+1.112)
 	var limit := minf(_stop,_retired+.19) if _retired>=0. else _stop
 	if _clock>=limit:
 		abort()
@@ -382,9 +384,12 @@ func _process(delta: float) -> void:
 		_birth.call("step",_clock,_live,_born,int(_signals["blooms"]))
 	elif not _compact and NOVA.CUES.has(_mode):
 		if not is_instance_valid(_nova):
-			_nova=NOVA.spawn(_mode)
+			var cue: Dictionary=NOVA.CUES[_mode]
+			if NOVA.CASTS.has(_mode) and not _signals.has("trigger") and not _signals.has("deferred"):
+				cue=NOVA.CASTS[_mode]
+			_nova=NOVA.GROUPS[cue.group].new()
 			add_child(_nova)
-			_nova.call("start",_mode,_tier,_glow,_vista_host.get_ref() if _vista_host!=null else null,NOVA.CUES[_mode],_signals)
+			_nova.call("start",_mode,_tier,_glow,_vista_host.get_ref() if _vista_host!=null else null,cue,_signals)
 		_nova.call("sync",_clock,_land,_aim,_signals,_confirmed_at,_events,_steps,_last,_live,limit,_done)
 	elif not _compact and VISTA.supports(_mode) and not _signals.has("trigger") and not _signals.has("deferred"):
 		if not is_instance_valid(_vista):

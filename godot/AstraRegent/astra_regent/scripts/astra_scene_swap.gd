@@ -57,6 +57,7 @@ func _capture_and_sync() -> void:
 	_sync()
 
 func _process(delta: float) -> void:
+	if scene_kind=="select":_show_idle(delta)
 	if scene_kind == "select" and _applied and _select_fit_frames < 6:
 		_select_fit_frames += 1
 		_fit_select_visuals()
@@ -176,3 +177,87 @@ func _play_anim(sp: Node, anim: String) -> void:
 		var st = sp.get_animation_state()
 		if st != null and st.has_method("set_animation"):
 			st.set_animation(anim, true, 0)
+
+# A selected, visible Regent is the only owner of the decoder. The original
+# scene remains behind it until a complete frame exists. Other scenes (camp,
+# shop, trail and portrait) run the stock swap logic without starting a film.
+const SELECT_LOOP:="res://astra_regent/observatory/idle.ogv"
+var _film:VideoStreamPlayer
+var _opening:=0.
+var _abandoned:=false
+var _select_screen:Control
+var _old_position:=0.
+var _starved:=0.
+var _cover_start:=.0
+
+func _stop_idle()->void:
+	if is_instance_valid(_film):
+		_film.hide()
+		_film.stop()
+		_film.stream=null
+		_film.queue_free()
+	_film=null
+	_opening=.0
+	_old_position=.0
+	_starved=.0
+	_cover_start=.0
+
+func _exit_tree()->void:
+	if scene_kind=="select":_stop_idle()
+
+func _show_idle(delta:float)->void:
+	var host:=get_parent() as Control
+	if host==null:return
+	if not is_instance_valid(_select_screen):
+		_select_screen=host.find_parent("CharacterSelectScreen") as Control
+	var entered:bool=is_instance_valid(_select_screen) and _select_screen.is_visible_in_tree() and bool(_select_screen.get_meta("astra_outfit",false))
+	var wanted:bool=_applied and entered and host.is_visible_in_tree() and host.modulate.a>.001
+	if not wanted:
+		if is_instance_valid(_film):_stop_idle()
+		_abandoned=false
+		return
+	if _abandoned:return
+	if not is_instance_valid(_film):
+		if not FileAccess.file_exists(SELECT_LOOP):
+			_abandoned=true
+			return
+		var stream:=VideoStreamTheora.new()
+		stream.file=SELECT_LOOP
+		_film=VideoStreamPlayer.new()
+		_film.name="AstraLivingPortrait"
+		_film.expand=true
+		_film.mouse_filter=Control.MOUSE_FILTER_IGNORE
+		_film.focus_mode=Control.FOCUS_NONE
+		_film.loop=true
+		_film.volume_db=-80.
+		_film.stream=stream
+		_film.modulate.a=.0
+		host.add_child(_film)
+		var stars:=host.get_node_or_null("stars")
+		if stars:host.move_child(_film,stars.get_index())
+		_film.play()
+		if OS.get_environment("ASTRA_PREVIEW_TRACE")=="1":print("ASTRA_SELECT portrait active")
+	var visible_area:=host.get_viewport().get_visible_rect()
+	var transform0:=host.get_global_transform_with_canvas()
+	var basis:=transform0.get_scale().abs()
+	if basis.x<.001 or basis.y<.001:return
+	var cover:=maxf(visible_area.size.x/1920.,visible_area.size.y/1080.)*1.003
+	var extra_y:=maxf((1080.*cover-visible_area.size.y)*.5-34.*cover,.0)
+	var extra_x:=maxf((1920.*cover-visible_area.size.x)*.5-12.*cover,.0)
+	var midpoint:=visible_area.get_center()+Vector2(-extra_x,extra_y)
+	_film.size=Vector2(1920.,1080.)
+	_film.scale=Vector2(cover,cover)/basis
+	_film.position=transform0.affine_inverse()*(midpoint-Vector2(960.,540.)*cover)
+	_opening+=delta
+	var now:=_film.stream_position
+	if absf(now-_old_position)>.0001:
+		_old_position=now
+		_starved=.0
+	else:_starved+=delta
+	var frame_tex:=_film.get_video_texture()
+	if _cover_start==.0 and frame_tex!=null and frame_tex.get_width()>0 and now>.001:_cover_start=_opening
+	if _cover_start>.0:_film.modulate.a=smoothstep(.0,.166,_opening-_cover_start)
+	if _starved>2.2 or (_opening>2.8 and _cover_start<=.0):
+		_abandoned=true
+		_stop_idle()
+		push_warning("Astra selection: using the original portrait for this selection")

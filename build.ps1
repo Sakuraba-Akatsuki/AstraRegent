@@ -16,7 +16,7 @@ $workshop = (Resolve-Path -LiteralPath $WorkshopDir).Path
 $archive = (Resolve-Path -LiteralPath $Package).Path
 $expected = (Get-Content -LiteralPath "$PSScriptRoot/docs/SHA256SUMS.txt" -TotalCount 1).Split(' ')[0]
 if ((Get-FileHash -Algorithm SHA256 -LiteralPath $archive).Hash -ne $expected) {
-    throw 'Expected the unmodified AstraRegent-0.3.5.zip from the v0.3.5 release.'
+    throw 'Expected the unmodified AstraRegent-0.4.0.zip from the v0.4.0 release.'
 }
 foreach ($dll in @(
     "$game/data_sts2_windows_x86_64/sts2.dll",

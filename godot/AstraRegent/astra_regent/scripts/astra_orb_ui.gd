@@ -40,6 +40,9 @@ func _ready() -> void:
 	_target = get_parent() as Control
 	if _target == null:
 		return
+	if widget_mode == "energy":
+		var face := _target.get_node_or_null("Layers/Layer4") as Control
+		if face!=null:face.add_to_group(&"astra_cp_energy")
 	if widget_mode == "star":
 		var icon := _target.get_node_or_null("Icon") as Control
 		if icon != null:

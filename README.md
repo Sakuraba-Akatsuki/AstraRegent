@@ -1,6 +1,6 @@
 # Astra 星穹龙姬
 
-[English](README.en.md) · **[下载 0.3.5 四合一手装包](https://github.com/Sakuraba-Akatsuki/AstraRegent/releases/download/v0.3.5/AstraRegent-0.3.5.zip)** · [Steam 创意工坊](https://steamcommunity.com/sharedfiles/filedetails/?id=3854831271) · [更新公告](docs/CHANGELOG-0.3.5.txt) · [开发与构建](docs/BUILD.md)
+[English](README.en.md) · **[下载 0.4.0 四合一手装包](https://github.com/Sakuraba-Akatsuki/AstraRegent/releases/download/v0.4.0/AstraRegent-0.4.0.zip)** · [Steam 创意工坊](https://steamcommunity.com/sharedfiles/filedetails/?id=3854831271) · [更新公告](docs/CHANGELOG-0.4.0.txt) · [开发与构建](docs/BUILD.md)
 
 > “这份异常样本，尚未收录进我的星图。”
 
@@ -8,9 +8,21 @@
 
 《杀戮尖塔 2》储君外观模组，作者 **樱庭晓**。无需前置模组，玩法与数值保持原样。在模组列表启用 `AstraRegent`，重启游戏，选择储君就能见到她。
 
+## 0.4.0 · 月辉王座
+
+选中储君后，Astra 会在星仪前眨眼、舒展双翼。点「外观搭配」的箭头分别切换模型、卡面和卡框，点缩略图放大预览。每项选择自动保存。
+
+| 外观 | 可选样式 |
+| --- | --- |
+| 战斗模型 | 工坊经典、月辉王座 HD、原版储君 |
+| 卡面 | 星穹一瞬、星穹绘卷·高清、储君原版 |
+| 卡框 | 星夜靛蓝、月白星银、储君原版 |
+
+选「月辉王座 HD」，可以看到龙姬侧坐时的抬手和收指。打出《大爆炸》，她会离座、腾空滑翔，再收翼落回王座。
+
 ## 安装与升级
 
-**工坊订阅和手动安装任选一种。** 已订阅工坊的玩家无需再下载 ZIP。手动安装请下载上方的 `AstraRegent-0.3.5.zip`（297.5 MB）。GitHub 的 *Code → Download ZIP* 只提供源码。
+**工坊订阅和手动安装任选一种。** 已订阅工坊的玩家无需再下载 ZIP。手动安装请下载上方的 `AstraRegent-0.4.0.zip`（382.3 MB）。GitHub 的 *Code → Download ZIP* 只提供源码。
 
 1. 完全退出游戏。升级时先把同名旧模块移出游戏的 `mods` 目录备份。
 2. 解压手装包，将其中 `mods` 下的四个文件夹复制到 `Slay the Spire 2/mods/`，避免多套一层 `mods`。
@@ -28,20 +40,29 @@
 
 ![普通、罕见、稀有和无色牌的卡框实机对照](docs/previews/06-Frames.jpg)
 
-## 95 张牌，95 种演出
+## 双斩杀与动态战报
 
-先打出《黑洞》，用《崇拜》得星，再用《星尘》花星。刚展开的银河会被卷回黑洞。右键能量球或星辰仪能调节特效，拖动可移位，滚轮可缩放。单人终结演出的默认门槛为 80 点伤害，可按空格或 Esc 跳过。
+单人清场时，最后一击的总伤达到门槛即可触发斩杀。18 张星空题材攻击牌及《黑洞》触发「星海成局」，黑子压落，棋面崩裂。其他符合条件的攻击触发「君王之剑」，响指过后金光斩开敌阵。
+
+![王座前的动态战报](docs/previews/04-Finisher.jpg)
+
+战报显示牌名、总伤害、溢出伤害和回合数，约 10 秒后返回奖励。按空格或 Esc 可以跳过。演出中有短暂的高对比闪光，可在设置中关闭斩杀或调整默认 80 点的伤害门槛。
+
+## 95 张牌的战斗演出
+
+《七星》随实际命中逐颗亮起，第七击落下星柱。《宇宙冷漠》让陨石沿气泡滑开。《所向无敌》的前半罩会覆盖到王座前方。右键能量球或星辰仪能调节特效，拖动可移位，滚轮可缩放。
 
 ![中子星神盾、黑洞和流星雨等六种战斗演出](docs/previews/02-Combat.jpg)
 
-联机时只自动显示自己的表情，悬停可查看队友。0.3.5 修复了《王者之拳》震屏时的翻转，分开显示多人黑洞，并调低了队友特效和音效的强度。已在 Windows 游戏版 v0.115.0 上测试本机二至四人联机，跨机 Steam 实战仍待验证。
+联机时只自动显示自己的表情，悬停可查看队友。本版适配 Windows 游戏版 v0.115.0。跨机 Steam 实战仍待验证。
 
 <details>
-<summary>展开更多实机图，查看招式、终结演出、遗物、剧情和仆从</summary>
+<summary>展开更多实机图，查看招式、遗物、剧情和仆从</summary>
 
-| 储君的四种出招 | 单人终结演出 |
+![储君的四种出招](docs/previews/03-Attacks.jpg)
+
+| 遗物和能量图标 | 时间线插画 |
 | --- | --- |
-| ![出招](docs/previews/03-Attacks.jpg) | ![终结演出](docs/previews/04-Finisher.jpg) |
 | ![遗物和能量图标](docs/previews/07-Relics.jpg) | ![时间线插画](docs/previews/08-Epochs.jpg) |
 | ![中文故事](docs/previews/09-Story.jpg) | ![三张仆从牌](docs/previews/10-Minions.jpg) |
 
@@ -64,4 +85,4 @@
 
 ASTRA 娘与其余 AI 娘原案来自 ZipZipPipe，大肥鱼基于上善无形的鲸鱼娘。画风参考魔芋板栗的[二创 MV](https://www.bilibili.com/video/BV1DJnZ6TEmE/)，灵感来自米浴的[工坊作品](https://steamcommunity.com/sharedfiles/filedetails/?id=3841341540)。部分音效采样来自 Kenney 的 [Impact Sounds](https://kenney.nl/assets/impact-sounds) 和 [RPG Audio](https://kenney.nl/assets/rpg-audio)，原样本采用 CC0 1.0。以上作者均未参与本模组制作。
 
-樱庭晓负责创意、最终拍板与实机测试。插画由 AI 工具生成，再经挑选、修整与合成。感谢 GPT-6.3 Astra 和 Gemini 4 Carbon 参与编程、动画、特效和打包。本模组为非官方、非商业同人作品。
+樱庭晓负责创意、最终拍板与实机测试。选人立绘和斩杀中的人物动画由可灵 4.5 辅助制作。插画由 AI 工具生成，再经挑选、修整与合成。感谢 GPT-6.3 Astra 和 Gemini 4 Carbon 参与编程、动画、特效和打包。本模组为非官方、非商业同人作品。

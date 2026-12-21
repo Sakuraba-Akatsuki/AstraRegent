@@ -38,9 +38,15 @@ public sealed class RitsuSettingsBridge
     private void Visuals(ModSettingsSectionBuilder sec)
     {
         sec.WithTitle(ModSettingsText.Literal("外观与场景"))
-           .AddToggle("enable_combat_model", ModSettingsText.Literal("战斗立绘与分层 Spine 骨骼"),
+           .AddToggle("enable_combat_model", ModSettingsText.Literal("启用龙姬战斗模型"),
                BoolBind("enable_combat_model", () => AstraSettings.Current.EnableCombatModel, v => AstraSettings.Current.EnableCombatModel = v),
                ModSettingsText.Literal("关闭后战斗形象切回原版储君。"))
+           .AddChoice("combat_model_style", ModSettingsText.Literal("龙姬战斗模型"),
+               IntBind("combat_model_style", () => AstraSettings.Current.CombatModelStyle, v => AstraSettings.Current.CombatModelStyle = v),
+               new[] {
+                   new ModSettingsChoiceOption<int>(0, ModSettingsText.Literal("工坊经典")),
+                   new ModSettingsChoiceOption<int>(1, ModSettingsText.Literal("月辉王座 HD"))
+               })
            .AddToggle("enable_sovereign_blade", ModSettingsText.Literal("星轨圣剑（君王之剑外观）"),
                BoolBind("enable_sovereign_blade", () => AstraSettings.Current.EnableSovereignBlade, v => AstraSettings.Current.EnableSovereignBlade = v),
                ModSettingsText.Literal("替换为银白星晶星轨圣剑与旋转天体仪羽翼光环。"))
@@ -71,9 +77,9 @@ public sealed class RitsuSettingsBridge
                ModSettingsText.Literal("开启后让出敌人侧大型卡牌特效给 RegentFX，仅保留 Astra 本体动作、圣剑、星环与表情切入。"))
            .AddToggle("enable_cutin", ModSettingsText.Literal("5 种核心半身表情 Cut-in 切入"),
                BoolBind("enable_cutin", () => AstraSettings.Current.EnableCutin, v => AstraSettings.Current.EnableCutin = v))
-           .AddToggle("enable_kill_show", ModSettingsText.Literal("王权天降神罚 · 全屏斩杀演出"),
+           .AddToggle("enable_kill_show", ModSettingsText.Literal("王剑与星辰 · 全屏斩杀演出"),
                BoolBind("enable_kill_show", () => AstraSettings.Current.EnableKillShow, v => AstraSettings.Current.EnableKillShow = v),
-               ModSettingsText.Literal("终结整场战斗的最后一击在出手时即刻接管画面，降下全彩高空王座巨剑神罚特写（支持键鼠与手柄跳过）。"))
+               ModSettingsText.Literal("单人清场并达到总伤门槛时，星空题材触发星海成局，其余触发君王之剑。可用键鼠或手柄跳过。"))
            .AddIntSlider("kill_show_min_damage", ModSettingsText.Literal("斩杀演出最低总伤阈值"),
                IntBind("kill_show_min_damage", () => AstraSettings.Current.KillShowMinDamage, v => AstraSettings.Current.KillShowMinDamage = v),
                0, 300, 5, v => v == 0 ? "任意伤害" : $"{v}+ 总伤",

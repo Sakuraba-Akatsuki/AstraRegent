@@ -1,6 +1,6 @@
 # Astra · Regent skin for Slay the Spire 2
 
-[简体中文](README.md) · **[Download v0.3.5 for Windows](https://github.com/Sakuraba-Akatsuki/AstraRegent/releases/download/v0.3.5/AstraRegent-0.3.5.zip)** · [Steam Workshop](https://steamcommunity.com/sharedfiles/filedetails/?id=3854831271) · [Release notes](docs/CHANGELOG-0.3.5.txt) · [Build from source](docs/BUILD.md)
+[简体中文](README.md) · **[Download v0.4.0 for Windows](https://github.com/Sakuraba-Akatsuki/AstraRegent/releases/download/v0.4.0/AstraRegent-0.4.0.zip)** · [Steam Workshop](https://steamcommunity.com/sharedfiles/filedetails/?id=3854831271) · [Release notes](docs/CHANGELOG-0.4.0.txt) · [Build from source](docs/BUILD.md)
 
 > “This anomaly is missing from my star chart.”
 
@@ -8,9 +8,21 @@
 
 Astra is a cosmetic overhaul of the Regent by **樱庭晓 (Sakuraba-Akatsuki)**. No other mods are required. Gameplay and card values stay the same.
 
+## 0.4.0 · Moon Throne HD
+
+Select the Regent to see Astra’s animated portrait. Use the **Appearance** arrows to choose a battle model, card art and frames independently. Click the thumbnail for a larger preview. The game saves each choice automatically.
+
+| Appearance | Choices |
+| --- | --- |
+| Battle model | Classic, Moon Throne HD, original Regent |
+| Card art | Stellar Moment, Star Scroll HD, original art |
+| Card frame | Midnight Indigo, Moon Silver, original frame |
+
+Moon Throne HD gives Astra a side-facing seat on a crescent throne. Play Big Bang to see her take flight, glide and fold her wings as she lands.
+
 ## Install
 
-Subscribe on Steam Workshop or download `AstraRegent-0.3.5.zip` above (297.5 MB). The GitHub *Code → Download ZIP* archive contains source files only.
+Subscribe on Steam Workshop or download `AstraRegent-0.4.0.zip` above (382.3 MB). The GitHub *Code → Download ZIP* archive contains source files only.
 
 1. Quit the game. Move any old Astra folders outside the game’s `mods` directory for safekeeping.
 2. Extract the download and copy the four folders inside `mods` to `Slay the Spire 2/mods/`. Check that you have `mods/AstraRegent/AstraRegent.json`.
@@ -28,19 +40,27 @@ Enable UI icons and select the first frame style to see rarity frames and silver
 
 ![Rarity and Colorless frames](docs/previews/06-Frames.jpg)
 
+## Two solo finishers
+
+Clear a room with a qualifying attack to trigger a finisher. Eighteen celestial Attack cards and Black Hole bring down a star on a cosmic game board. Other qualifying attacks summon Sovereign Blade. The damage threshold defaults to 80.
+
+![Animated battle report on the throne](docs/previews/04-Finisher.jpg)
+
+The report shows the card, total damage, overkill and turn count. It closes after about ten seconds. Press Space or Esc to skip. The finishers contain brief high-contrast flashes. You can turn them off or change the threshold in settings.
+
 ## Combat
 
-Play Black Hole, gain Stars with Venerate, then spend them on Stardust to watch the galaxy spiral back into the black hole. Right-click the energy orb or star counter to adjust effects, drag to move and scroll to resize. The solo finisher defaults to 80 damage. Press Space or Esc to skip it.
+Seven Stars lights up with each hit. A pillar of starlight comes down on the seventh. Meteors glance off the bubble in Cosmic Indifference, and the front of the shield in I Am Invincible now wraps around the throne. Right-click the energy orb or star counter to adjust effects, drag to move and scroll to resize.
 
 ![Six combat effects](docs/previews/02-Combat.jpg)
 
-In co-op, hover to see a teammate’s portrait. Version 0.3.5 separates simultaneous Black Holes, softens other players’ effects and keeps Kingly Punch facing the right way during screen shake. Tested with two to four local clients on Windows v0.115.0. Online Steam play across separate computers remains unverified.
+In co-op, hover to see a teammate’s portrait. This release targets Windows v0.115.0. Online Steam play across separate computers remains unverified.
 
 ## Four independent modules
 
 | Module | Content |
 | --- | --- |
-| [AstraRegent](src/AstraRegent/) | Character select, portraits, combat, shops, rest sites, UI, cut-ins and a solo finisher |
+| [AstraRegent](src/AstraRegent/) | Character select, portraits, combat, shops, rest sites, UI, cut-ins and two solo finishers |
 | [AstraRegentCards](src/AstraRegentCards/) | Two sets of 95 illustrations and a style selector |
 | [AstraRegentIcons](src/AstraRegentIcons/) | Ten relics, energy symbols and seven Epoch illustrations |
 | [AstraRegentText](godot/AstraRegentText/) | Character descriptions, dialogue and seven Epoch stories in Simplified Chinese |
@@ -53,4 +73,4 @@ The [MIT License](LICENSE) applies to the original C#, GDScript, shader code and
 
 Original concepts by ZipZipPipe and 上善无形. Art direction draws on [魔芋板栗’s fan video](https://www.bilibili.com/video/BV1DJnZ6TEmE/). Thanks to 米浴 for [the Workshop inspiration](https://steamcommunity.com/sharedfiles/filedetails/?id=3841341540) and Kenney for CC0 audio samples. These creators did not participate in making the mod.
 
-樱庭晓 led the concept, selection, final decisions and playtesting. AI-generated illustrations were selected, retouched and composited for the mod. Special thanks to GPT-6.3 Astra and Gemini 4 Carbon for help with programming, animation, effects and packaging. This is an unofficial, noncommercial fan project.
+樱庭晓 led the concept, selection, final decisions and playtesting. Kling 4.5 assisted with character animation for the selection screen and finishers. AI-generated illustrations were selected, retouched and composited for the mod. Special thanks to GPT-6.3 Astra and Gemini 4 Carbon for help with programming, animation, effects and packaging. This is an unofficial, noncommercial fan project.

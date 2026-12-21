@@ -25,7 +25,7 @@ using MegaCrit.Sts2.Core.ValueProps;
 namespace AstraRegent;
 
 [HarmonyPatch]
-internal static class AstraKillShowPatch
+internal static partial class AstraKillShowPatch
 {
     private const string ShowScript = "res://astra_regent/scripts/astra_kill_show.gd";
 
@@ -38,6 +38,7 @@ internal static class AstraKillShowPatch
     {
         // Combat visuals have their own counters. Never use local-only finisher hit totals for them.
         internal int PresentationSteps;
+        internal bool OpeningVetoed;
         public int Damage, Hits, Overkill;
         public void Add(DamageResult result, bool firstTarget)
         {
@@ -55,12 +56,16 @@ internal static class AstraKillShowPatch
         public BlackHolePower? Power { get; } = power;
         public bool Counted { get; set; }
         public Creature? KilledPrimary { get; set; }
+        // Damage is applied to the complete wave before the individual callbacks are dispatched.
+        // Keep the pre-wave participants, never enumerate the game's lazy damage inputs twice.
+        public Creature[] PrimaryAtStart { get; init; } = [];
     }
 
     private sealed record Prepared(ICombatState Combat, Creature Target, Node Director, CanvasLayer Show,
-        Godot.Collections.Dictionary Info, Totals Totals, AttackCommand? Forecast)
+        Godot.Collections.Dictionary Info, Totals Totals, object? Forecast)
     {
         public bool SawFinalKill { get; set; }
+        public List<Action> Cues { get; } = new();
     }
 
     private static readonly ConditionalWeakTable<object, Totals> DamageByAction = new();
@@ -120,7 +125,7 @@ internal static class AstraKillShowPatch
         }
     }
 
-    private static void DiscardPending()
+    private static void DiscardPending(bool restore = true)
     {
         var p = _pending;
         _pending = null;
@@ -134,11 +139,18 @@ internal static class AstraKillShowPatch
                 p.Show.QueueFree();
         }
         catch (Exception ex) { GD.PrintErr($"[AstraRegent] Could not discard finisher: {ex.Message}"); }
-        finally { ReleaseAudio(p.Show); }
+        finally { ReleaseAudio(p.Show); if (restore) RestorePresentation(p); }
     }
 
     private static Godot.Collections.Array CollectTransientCombatUi(NCombatRoom room) =>
-        AstraCombatBridge.CaptureUi(room);
+        BladeCaptureUi(room);
+
+    private static Godot.Collections.Array BladeCaptureUi(NCombatRoom room)
+    {
+        var ui = AstraCombatBridge.CaptureUi(room);
+        if (room.BackCombatVfxContainer is { } back && GodotObject.IsInstanceValid(back)) ui.Add(back);
+        return ui;
+    }
 
     private static (Vector2 Feet, Vector2 Center, float Height) MeasureEnemyScreenGeometry(NCreature? foeNode)
     {
@@ -179,7 +191,7 @@ internal static class AstraKillShowPatch
 
     private static Prepared? CapturePresentation(ICombatState combat, Creature dealer, Creature focal,
         IReadOnlyList<Creature> targets, CardModel? source, BlackHolePower? power, Totals totals,
-        AttackCommand? forecast, int damage, int hits, int overkill)
+        object? forecast, int damage, int hits, int overkill)
     {
         var room = NCombatRoom.Instance;
         var actor = room?.GetCreatureNode(dealer);
@@ -200,7 +212,7 @@ internal static class AstraKillShowPatch
             ["round"] = combat.RoundNumber, ["stars"] = dealer.Player?.PlayerCombatState?.Stars ?? 0,
             ["is_boss_or_elite"] = combat.RunState.CurrentRoom?.RoomType is RoomType.Elite or RoomType.Boss,
             ["actor_feet"] = actor.GetGlobalTransformWithCanvas().Origin,
-            ["foe_feet"] = feet, ["foe_center"] = center, ["foe_height"] = height, ["forecast"] = forecast != null
+            ["foe_feet"] = feet, ["foe_center"] = center, ["foe_height"] = height, ["forecast"] = forecast != null, ["opening"] = forecast is CardPlay
         };
         if (ResourceLoader.Load<GDScript>(ShowScript)?.New().AsGodotObject() is not CanvasLayer show) return null;
         var p = new Prepared(combat, focal, director, show, info, totals, forecast);
@@ -211,7 +223,12 @@ internal static class AstraKillShowPatch
         show.TreeExiting += () => ReleaseAudio(show);
         show.VisibilityChanged += () =>
         {
-            if (!show.Visible) ReleaseAudio(show);
+            if (!show.Visible)
+            {
+                ReleaseAudio(show);
+                if (p.Forecast is CardPlay && ReferenceEquals(_pending,p) && !p.SawFinalKill)
+                    DiscardPending();
+            }
         };
         show.Call("prepare", info, bodies, CollectTransientCombatUi(room));
         return p;
@@ -220,7 +237,10 @@ internal static class AstraKillShowPatch
     private static void Start(Prepared p)
     {
         _activeShow = p.Show;
-        p.Director.Call("_play_kill_show", p.Show, p.Info);
+        if (p.Forecast!=null && p.Show.HasMethod("reserve_opening"))
+            p.Show.Call("reserve_opening", p.Director, p.Info);
+        else
+            p.Director.Call("_play_kill_show", p.Show, p.Info);
     }
 
     [HarmonyPostfix, HarmonyPatch(typeof(Hook), nameof(Hook.BeforeAttack))]
@@ -271,6 +291,7 @@ internal static class AstraKillShowPatch
         if (living.Any(e => !targets.Contains(e)) || targets.Any(e => !e.IsHittable || !e.IsAlive)) return null;
 
         var totals = ForAttack(command);
+        if (totals.OpeningVetoed) return null;
         long projectedDamage = totals.Damage;
         long projectedOverkill = totals.Overkill;
         long waves = 0;
@@ -281,7 +302,9 @@ internal static class AstraKillShowPatch
             long lethalWave = (target.CurrentHp + block + perHit - 1) / perHit;
             long applied = Math.Min(hits, lethalWave);
             long hpLoss = Math.Max(0L, applied * perHit - block);
-            if (target.IsPrimaryEnemy && hpLoss < target.CurrentHp) return null;
+            if (target.IsPrimaryEnemy && (hpLoss < target.CurrentHp ||
+                !WouldFinish(combat,dealer,target,command.ModelSource as CardModel ?? command.CardPlay?.Card,
+                    command.DamageProps,rawDamage,hits,out _))) return null;
             projectedDamage = Clamp(projectedDamage + hpLoss);
             projectedOverkill = Clamp(projectedOverkill + Math.Max(0L, hpLoss - target.CurrentHp));
             waves = Math.Max(waves, applied);
@@ -354,11 +377,19 @@ internal static class AstraKillShowPatch
             if (power?.Owner != dealer || cardSource != null || ReferenceEquals(__state?.Power, power)) power = null;
             var attack = CurrentAttack.Value;
             Totals totals;
-            if (power == null && cardPlay != null) totals = DamageByAction.GetOrCreateValue(cardPlay);
+            if (power == null && cardPlay == null && _pending is { Forecast: CardPlay opening } pending &&
+                ReferenceEquals(opening.Card,cardSource) && ReferenceEquals(opening.Player.Creature,dealer)) totals=pending.Totals;
+            else if (power == null && cardPlay != null) totals = DamageByAction.GetOrCreateValue(cardPlay);
             else if (power == null && attack?.Attacker == dealer && ReferenceEquals(attack.ModelSource, cardSource))
                 totals = ForAttack(attack);
             else totals = new Totals();
-            CurrentBatch.Value = new DamageBatch(totals, power);
+            CurrentBatch.Value = new DamageBatch(totals, power)
+            {
+                PrimaryAtStart = dealer.CombatState is { } state && state.Players.Count == 1 &&
+                    AstraSettings.Current.EnableKillShow
+                    ? state.Enemies.Where(x => x.IsPrimaryEnemy && x.IsAlive).ToArray()
+                    : []
+            };
         }
 
         [HarmonyFinalizer]
@@ -375,6 +406,9 @@ internal static class AstraKillShowPatch
             if (batch == null || !receiver.IsEnemy || dealer?.Player?.Character is not Regent || !LocalContext.IsMe(dealer)) return;
             // CreatureCmd.Damage dispatches this hook for each target and redirect in one hit.
             // Count the damage for each enemy but the hit only once, including an AoE wave.
+            if (!batch.Counted && _pending is {Forecast: CardPlay} early && ReferenceEquals(early.Totals,batch.Totals) &&
+                GodotObject.IsInstanceValid(early.Show) && early.Show.HasMethod("attack_progress"))
+                early.Show.Call("attack_progress");
             batch.Totals.Add(results, !batch.Counted);
             batch.Counted = true;
             if (results.WasTargetKilled && receiver.IsPrimaryEnemy) batch.KilledPrimary = receiver;
@@ -391,7 +425,8 @@ internal static class AstraKillShowPatch
                 return;
             }
             if (batch.Totals.Damage < AstraSettings.Current.KillShowMinDamage) return;
-            var p = _pending ?? CapturePresentation(combatState, dealer, victim, new[] { victim }, cardSource, batch.Power,
+            // CapturePresentation puts the actual last victim first even if a death hook removed it.
+            var p = _pending ?? CapturePresentation(combatState, dealer, victim, batch.PrimaryAtStart, cardSource, batch.Power,
                 batch.Totals, null, batch.Totals.Damage, batch.Totals.Hits, batch.Totals.Overkill);
             if (p != null) p.SawFinalKill = true;
         }
@@ -440,6 +475,7 @@ internal static class AstraKillShowPatch
                 Start(p);
             }
             // A skipped forecast has already played. Confirm it without creating a new layer.
+            p.Cues.Clear();
             _confirmedCombat = combatState;
             _pending = null;
             GD.Print($"[AstraRegent] Confirmed finisher: {p.Info["card_id"]} ({p.Totals.Damage} damage, {p.Totals.Hits} hits, {p.Totals.Overkill} overkill)");
@@ -464,7 +500,7 @@ internal static class AstraKillShowPatch
         // A track requested by the previous room must not play over its successor.
         _deferredMusic = null;
         DeferredMusicParams.Clear();
-        DiscardPending();
+        DiscardPending(false);
         if (_activeShow is { } show)
         {
             _activeShow = null;
@@ -480,6 +516,16 @@ internal static class AstraKillShowPatch
 
     [HarmonyPrefix, HarmonyPatch(typeof(NAudioManager), nameof(NAudioManager.PlayOneShot), new[] { typeof(string), typeof(float) })]
     private static bool SuppressVanillaSfxSimple() => !IsTakeoverActive;
+
+    // The reward fanfare bypasses NAudioManager.PlayOneShot and otherwise overlaps the quiet cut.
+    [HarmonyPrefix, HarmonyPatch(typeof(MegaCrit.Sts2.Core.Audio.Debug.NDebugAudioManager), "Play")]
+    private static bool SuppressEarlyFanfare(string __0, ref int __result)
+    {
+        if (!IsTakeoverActive || !string.Equals(__0, "victory.mp3", StringComparison.OrdinalIgnoreCase))
+            return true;
+        __result = -1;
+        return false;
+    }
 
     [HarmonyPrefix, HarmonyPatch(typeof(NAudioManager), nameof(NAudioManager.PlayMusic), new[] { typeof(string) })]
     private static bool DeferVictoryMusic(string music)

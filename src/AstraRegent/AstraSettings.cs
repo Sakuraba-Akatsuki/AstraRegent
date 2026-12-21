@@ -8,6 +8,9 @@ namespace AstraRegent;
 public sealed class AstraSettingsData
 {
     public bool EnableCombatModel { get; set; } = true;
+    // 0 retains the existing workshop skin when loading a profile from 0.3.6.
+    private int _combatModelStyle;
+    public int CombatModelStyle { get => _combatModelStyle; set => _combatModelStyle = value == 1 ? 1 : 0; }
     public bool EnableSovereignBlade { get; set; } = true;
     public bool EnableCardVfx { get; set; } = true;
     public bool RegentFxCompat { get; set; } = false;
@@ -180,6 +183,7 @@ public static class AstraSettings
                     prop.SetValue(restored, toggle);
                 if (prop.PropertyType != typeof(int)) continue;
                 if (int.TryParse(raw, out int number)) prop.SetValue(restored, number);
+                else if (prop.Name == nameof(restored.CombatModelStyle)) restored.CombatModelStyle = raw == "MoonThrone" ? 1 : 0;
                 else if (prop.Name == nameof(restored.FxTier))
                     restored.FxTier = raw switch { "Soft" => 0, "Radiant" => 2, _ => 1 };
                 else if (prop.Name == nameof(restored.CardFrameStyle))
@@ -209,6 +213,7 @@ public static class AstraSettings
         return new Godot.Collections.Dictionary
         {
             ["enable_combat_model"] = c.EnableCombatModel,
+            ["combat_model_style"] = c.CombatModelStyle,
             ["enable_sovereign_blade"] = c.EnableSovereignBlade,
             ["enable_card_vfx"] = c.EnableCardVfx,
             ["regentfx_compat"] = c.RegentFxCompat,
@@ -254,6 +259,8 @@ public static class AstraSettings
             case "star_scale_pct": c.StarScalePct = Math.Clamp(value.AsInt32(), 60, 160); break;
             case "enable_sfx": c.EnableSfx = value.AsBool(); break;
             case "enable_card_vfx": c.EnableCardVfx = value.AsBool(); break;
+            case "combat_model_style": c.CombatModelStyle = value.AsInt32(); break;
+            case "enable_combat_model": c.EnableCombatModel = value.AsBool(); break;
             case "regentfx_compat": c.RegentFxCompat = value.AsBool(); break;
             default: return;
         }

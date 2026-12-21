@@ -183,7 +183,7 @@ internal static class AstraCombatBridge
         // Use the game's recorded value only for the opening gesture. Hits
         // remain driven by damage events, including early ends and modifiers.
         int strength = cardPlay.Card is Stardust ? cardPlay.Resources.StarValue : Strength(cardPlay.Card);
-        Callable.From(() =>
+        void PlayCast()
         {
             if (AstraKillShowPatch.IsTakeoverActive || combat == null || owner.CombatState != combat) return;
             var actor = NCombatRoom.Instance?.GetCreatureNode(owner);
@@ -191,7 +191,9 @@ internal static class AstraCombatBridge
             if (actor == null || director == null) return;
             Vector2 targetOffset = ResolveTargetOffset(actor, owner, target);
             director.Call("_on_card_played_ex", id, isAttack, targetOffset, strength, Instant, token);
-        }).CallDeferred();
+        }
+        if (!AstraKillShowPatch.ReserveCue(cardPlay,PlayCast))
+            Callable.From(PlayCast).CallDeferred();
     }
 
     [HarmonyPostfix, HarmonyPatch(typeof(CombatHistory), nameof(CombatHistory.CardPlayFinished))]
@@ -312,11 +314,12 @@ internal static class AstraCombatBridge
         if (signature!=__result && (card is not (StrikeRegent or MinionStrike or KinglyPunch or KinglyKick) || __result != "vfx/vfx_attack_slash") &&
             (card is not KnockoutBlow || __result != "vfx/vfx_attack_blunt") &&
             (card is not GammaBlast || __result != "vfx/vfx_giant_horizontal_slash") &&
-            (card is not (FallingStar or Stardust or DyingStar) || __result != "vfx/vfx_starry_impact")) return;
+            (card is not (FallingStar or Stardust or DyingStar or SevenStars) || __result != "vfx/vfx_starry_impact")) return;
         if (__instance.Attacker is not { Player.Character: Regent } dealer || dealer != card.Owner?.Creature) return;
         var visuals = NCombatRoom.Instance?.GetCreatureNode(dealer)?.Visuals;
         if (visuals?.GetNodeOrNull("AstraDirector") is not { } director || !director.IsInsideTree() ||
             !director.HasMethod("_on_attack_hit")) return;
+        if (card is SevenStars && (!director.HasMethod("_north_ready") || !director.Call("_north_ready").AsBool())) return;
         if (signature!=null && (!director.HasMethod("_rp_owns") || !director.Call("_rp_owns",newId).AsBool())) return;
         __result = null;
     }
@@ -371,7 +374,11 @@ internal static class AstraCombatBridge
     private static void OnAfterDamageGiven(ICombatState combatState, Creature? dealer,
         DamageResult results, CardModel? cardSource)
     {
-        if (AstraKillShowPatch.IsTakeoverActive) return;
+        if (AstraKillShowPatch.IsTakeoverActive)
+        {
+            AstraKillShowPatch.ReserveContact(cardSource,()=>OnAfterDamageGiven(combatState,dealer,results,cardSource));
+            return;
+        }
         EchoWhenConfirmed(combatState, dealer, results);
         if (dealer?.Player?.Character is not Regent) return;
         bool hole = cardSource == null && AstraKillShowPatch.IsHolePulse(dealer);
