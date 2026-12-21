@@ -241,6 +241,7 @@ var _combat_halo_dur: float = 0.58
 var _combat_halo_ascend: bool = true
 
 # Defeat State
+var _moon_falling := false
 var _dying: bool = false
 var _die_t: float = 0.0
 var _die_flash: float = 0.0
@@ -421,6 +422,14 @@ func _party_tutor_arrival(point: Vector2) -> void:
 		var mark := point + Vector2(0.0,-54.0)
 		_spawn_ring(mark, COL_GOLD, 0.12, 0.56, 0.32)
 		_spawn_star_burst(mark, COL_GOLD, 4 if _fx_tier() == 0 else 7, 0.60)
+
+func _enter_tree() -> void:
+	if _moon_falling and _dying:call_deferred("_resume_after_reparent")
+
+func _resume_after_reparent() -> void:
+	if is_inside_tree() and _dying and _moon_falling and is_instance_valid(_moon) and _moon.is_inside_tree():
+		_moon.call("moonfall_tick",0.,_die_t,_moonfall_tier())
+		if _trace:print("MOONFALL reattached t=",_die_t)
 
 func _ready() -> void:
 	_visuals = get_parent().get_node_or_null("Visuals") as Node2D
@@ -656,7 +665,7 @@ func _exit_tree() -> void:
 	_end_hitstop()
 
 func _reset_combat_juice() -> void:
-	if is_instance_valid(_moon):_moon.call("cancel")
+	if is_instance_valid(_moon) and not _moon_falling:_moon.call("cancel")
 	_clear_action_lock()
 	_rp_casts.clear()
 	_stellar_casts.clear()
@@ -689,6 +698,10 @@ func _reset_combat_juice() -> void:
 
 func _reset_death_fx() -> void:
 	_dying = false
+	if _moon_falling:
+		_moon_falling=false
+		if is_instance_valid(_moon):_moon.call("cancel")
+		if is_inside_tree() and _moon_requested():_moon_step(0.)
 	_die_t = 0.0
 	_die_flash = 0.0
 	_die_marks.clear()
@@ -701,6 +714,9 @@ func _reset_death_fx() -> void:
 			node.visible = false
 
 func _start_death_fx(initial_time: float = 0.0) -> void:
+	if not _dying and _moon_requested():
+		if not is_instance_valid(_moon):_moon_step(0.)
+		_moon_falling=is_instance_valid(_moon) and _moon.is_inside_tree()
 	_hide_cutin(true)
 	_clear_overlay_tracks()
 	_reset_combat_juice()
@@ -710,6 +726,8 @@ func _start_death_fx(initial_time: float = 0.0) -> void:
 		return
 	_dying = true
 	_die_t = maxf(0.0, initial_time)
+	if _moon_falling:
+		_moon.call("moonfall_begin",_die_t,_moonfall_tier())
 	_die_flash = 0.0
 	_die_marks.clear()
 	_death_halo_on = false
@@ -1313,6 +1331,9 @@ func _on_spine_anim_started(_sprite, _state, track_entry) -> void:
 		_start_death_fx(0.0)
 		return
 	if lower == "dead_loop" or lower == "dead":
+		if not _dying and _moon_requested():
+			_start_death_fx(4.0)
+			return
 		_clear_action_lock()
 		_clear_overlay_tracks()
 		_reset_combat_juice()
@@ -3362,6 +3383,10 @@ func _tick_death_fx(delta: float) -> void:
 	if not _model_applied or not is_inside_tree():
 		_reset_death_fx()
 		return
+	if _moon_falling and is_instance_valid(_moon):
+		_die_t+=delta
+		_moon.call("moonfall_tick",delta,_die_t,_moonfall_tier())
+		return
 	var enable_fx := bool(_get_setting("enable_death_show", true))
 	if not enable_fx:
 		if _whitened:
@@ -3582,7 +3607,11 @@ var _moon_failed:=false
 func _moon_requested()->bool:
 	return _model_applied and not _dying and not _showing_finisher() and bool(_get_setting("enable_combat_model",true)) and int(_get_setting("combat_model_style",0))==1
 
+func _moonfall_tier()->int:
+	return _fx_tier() if bool(_get_setting("enable_death_show",true)) else -1
+
 func _moon_step(delta:float)->void:
+	if _moon_falling:return
 	if not _moon_requested():
 		if is_instance_valid(_moon) and (_moon.visible or _moon.get("hidden_source") or _moon.get("action")!=""):
 			_moon.call("cancel")

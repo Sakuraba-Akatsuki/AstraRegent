@@ -4,6 +4,8 @@
 
 玩家直接使用 [0.4.0 手装包](https://github.com/Sakuraba-Akatsuki/AstraRegent/releases/download/v0.4.0/AstraRegent-0.4.0.zip) 或订阅工坊即可。下面的步骤供修改代码、文案或特效的开发者使用。
 
+星尘消散修订版对应源码标签 `v0.4.0-moonfall` 与本目录的 `SHA256SUMS.txt`。模组版本仍为 0.4.0。`v0.4.0` 标签保留首发源码，复核首发版时请使用对应的历史安装包。
+
 ## 准备环境
 
 - Windows、PowerShell 7.4+、.NET 9 SDK、Node.js 20+。已在 .NET SDK 9.0.321 和 Node.js 24 上构建。
@@ -38,6 +40,8 @@ pwsh -File ./build.ps1 -GameDir "D:\SteamLibrary\steamapps\common\Slay the Spire
 在 Windows、.NET SDK 9.0.321 和对应游戏引用下，0.4.0 公开源码的 15 个输出文件均与手装包逐字节一致。其他 SDK 或不同的游戏和设置库版本可能改变 DLL 哈希值。
 
 ## Build on Windows
+
+For the Stardust update, use the `v0.4.0-moonfall` source tag and the archive matching this directory’s `SHA256SUMS.txt`. The original `v0.4.0` tag preserves the initial build. Both builds use mod version 0.4.0.
 
 Install PowerShell 7.4+, .NET 9 SDK and Node.js 20+. Use the Windows game files for v0.115.0 and the [BaseLib](https://steamcommunity.com/sharedfiles/filedetails/?id=3737335127) and [RitsuLib](https://steamcommunity.com/sharedfiles/filedetails/?id=3747602295) Workshop assemblies to compile both optional settings adapters. Players do not need these libraries to run the mod.
 

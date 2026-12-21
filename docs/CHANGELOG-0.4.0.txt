@@ -1,3 +1,21 @@
+Astra 星穹龙姬 0.4.0｜月辉王座 HD · 星尘消散
+
+• 使用月辉王座 HD 时，Astra 在阵亡后收翼垂眸，化为星尘。王座稍作停留，最后一颗星在月冠上熄灭。
+• 修复致命一击时短暂切回工坊经典造型的问题。工坊经典仍沿用原来的战败动画。
+• 关闭「战败演出」后，月辉王座 HD 只保留垂眸淡出与空座。战斗规则、结算和原有设置不变。
+
+本次仍为 0.4.0。已订阅工坊的玩家等更新完成后重启游戏即可。
+
+Astra 0.4.0 | Moon Throne HD · Stardust
+
+• On defeat, Astra folds her wings, closes her eyes and dissolves into stardust. The empty throne lingers until the last star fades.
+• Fixed a brief switch to the Classic model on the fatal hit. Classic keeps its existing defeat animation.
+• Turn off Defeat effects for a simple fade to an empty throne. Combat rules, results and existing settings are unchanged.
+
+The version remains 0.4.0. Steam subscribers can restart the game once the update finishes.
+
+────────────────────────
+
 Astra 星穹龙姬 0.4.0｜月辉王座、双斩杀与动态选人
 
 • 选人界面换上动态立绘。选中储君后，点「外观搭配」里的箭头就能分别切换战斗模型、卡面和卡框。点缩略图可放大预览，选择自动保存。

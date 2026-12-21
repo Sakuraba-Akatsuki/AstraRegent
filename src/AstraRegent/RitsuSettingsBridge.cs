@@ -84,9 +84,9 @@ public sealed class RitsuSettingsBridge
                IntBind("kill_show_min_damage", () => AstraSettings.Current.KillShowMinDamage, v => AstraSettings.Current.KillShowMinDamage = v),
                0, 300, 5, v => v == 0 ? "任意伤害" : $"{v}+ 总伤",
                ModSettingsText.Literal("整次致死攻击结算总伤害（含多段总和与溢出伤害）达到此阈值时统一触发神罚演出；设为 0 则任意终结伤害均可触发。"))
-           .AddToggle("enable_death_show", ModSettingsText.Literal("战败化光过曝与散焦故障镜头"),
+           .AddToggle("enable_death_show", ModSettingsText.Literal("战败演出"),
                BoolBind("enable_death_show", () => AstraSettings.Current.EnableDeathShow, v => AstraSettings.Current.EnableDeathShow = v),
-               ModSettingsText.Literal("战败时降下星环、全身过曝化为星光并叠加局部散焦与故障撕裂（全程无全屏遮挡 CG）；关闭后仅播放王座战败颓坐与空座遗剑骨骼动作本身。"));
+               ModSettingsText.Literal("月辉王座 HD 阵亡时，龙姬和王座依次化作星尘。关闭后龙姬淡出，保留空王座。工坊经典沿用原有战败动画，关闭后不播放星环和镜头特效。"));
     }
 
     private void UiFrames(ModSettingsSectionBuilder sec)

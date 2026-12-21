@@ -20,9 +20,11 @@ Select the Regent to see Astra’s animated portrait. Use the **Appearance** arr
 
 Moon Throne HD gives Astra a side-facing seat on a crescent throne. Play Big Bang to see her take flight, glide and fold her wings as she lands.
 
+**0.4.0 update · Stardust**  On defeat, Astra closes her eyes and dissolves into stardust. Her empty throne fades a moment later. Turn off Defeat effects to leave the throne in place. Classic retains its existing animation. You can update from the initial 0.4.0 build without changing your appearance settings.
+
 ## Install
 
-Subscribe on Steam Workshop or download `AstraRegent-0.4.0.zip` above (382.3 MB). The GitHub *Code → Download ZIP* archive contains source files only.
+Subscribe on Steam Workshop or download `AstraRegent-0.4.0.zip` above (382.4 MB). The GitHub *Code → Download ZIP* archive contains source files only.
 
 1. Quit the game. Move any old Astra folders outside the game’s `mods` directory for safekeeping.
 2. Extract the download and copy the four folders inside `mods` to `Slay the Spire 2/mods/`. Check that you have `mods/AstraRegent/AstraRegent.json`.

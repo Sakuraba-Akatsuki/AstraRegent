@@ -7,8 +7,91 @@ const GUIDE := {"seat":[390,-73,-256,-55,4,-271,261,-115],"apex":[557,-135,-243,
 const DETAIL_FRAGMENT := """
 shader_type canvas_item;
 render_mode unshaded;
+// Shared, in the body's own model space. No screen sampling or TIME.
+// k=0 body/garments, 1 wings and tail, 2 throne and the front armrest.
+uniform float farewell = -1.0;
+uniform float quality = 1.0;
+float scatter(vec2 v){
+    vec3 a=fract(vec3(v.xyx)*vec3(.1031,.1030,.0973));
+    a+=dot(a,a.yzx+33.33);
+    return fract((a.x+a.y)*a.z);
+}
+float mist(vec2 v){
+    vec2 tile=floor(v),f=fract(v);
+    f=f*f*(3.0-2.0*f);
+    return mix(mix(scatter(tile),scatter(tile+vec2(1,0)),f.x),
+               mix(scatter(tile+vec2(0,1)),scatter(tile+vec2(1,1)),f.x),f.y);
+}
+float parting(vec2 p,float k){
+    float tide=.084*sin(.021*p.x+.009*p.y)+.052*sin(.029*p.y-.015*p.x);
+    float base=0.;
+    if (k>1.5){
+        float h=clamp((-p.y-45.)/895.,0.,1.);
+        base=1.78+.89*h+.039*sin(.013*p.x)+tide*.54;
+    }else if(k>.5){
+        base=.86-.34*smoothstep(52.,336.,abs(p.x+35.))+tide*.87;
+    }else{
+        float h=clamp((-p.y-95.)/568.,0.,1.);
+        float face=1.-smoothstep(46.,148.,length(p-vec2(15.,-623.)));
+        base=.55+.79*h-.27*smoothstep(54.,210.,abs(p.x-13.))+.115*face+tide*(1.-.91*face);
+    }
+    return base+.23*(mist(p*.023)-.5)+.14*(mist(p*.067)-.5);
+}
+uniform vec2 home;
+uniform vec4 basis_inv;
 varying vec4 tint;
-void vertex(){tint=COLOR;}
+varying vec2 ash_local;
+void vertex(){
+    tint=COLOR;
+    vec2 v=(MODEL_MATRIX*vec4(VERTEX,0.,1.)).xy-home;
+    ash_local=vec2(dot(v,basis_inv.xy),dot(v,basis_inv.zw));
+}
+vec4 depart(vec4 old,vec2 uv,vec2 texel_size,vec2 p){
+    vec2 pix=uv/texel_size;
+    float k=0.0;
+    bool atlas=texel_size.x<.00025;
+    if(atlas){
+        if((pix.x<885.&&pix.y<1360.) || (pix.x<1000.&&pix.x>600.&&pix.y>1900.&&pix.y<2430.)) k=2.;
+        else if((pix.x>2514.&&pix.x<3380.&&pix.y>1900.&&pix.y<2560.)||
+                (pix.x>890.&&pix.x<1740.&&pix.y>2700.)) k=1.;
+    }else if(p.y>-72.){
+        old.a*=1.-smoothstep(1.8,2.71,farewell);
+        return old;
+    }
+    if(quality<-.5){
+        if(k<1.5) old.a*=1.-smoothstep(.46,1.4,farewell);
+        return old;
+    }
+    float t=farewell;
+    float dim=smoothstep(.38,1.62,t);
+    float luma=dot(old.rgb,vec3(.2126,.7152,.0722));
+    float power=.61+.22*quality;
+    float chair=step(1.5,k);
+    vec3 dusk=vec3(.27,.32,.65)*luma+vec3(.014,.017,.048);
+    old.rgb=mix(old.rgb,dusk,chair*dim*.83);
+    float edge=parting(p,k);
+    // A deep field of starlight briefly replaces the receding fabric.
+    float core=(1.-chair)*smoothstep(.56,1.26,t)*(1.-smoothstep(.0,.42,edge-t));
+    float veil=mist(p*.012+vec2(0.,t*.6));
+    vec3 flux=mix(vec3(.145,.119,.44),vec3(.235,.52,.95),veil);
+    old.rgb=mix(old.rgb,flux*(.45+luma*.8),core*.76);
+    old.rgb+=core*vec3(.72,.83,1.)*smoothstep(.90,.98,scatter(floor(p*.225)));
+    float grain=scatter(floor((p+.8*sin(p.y*.06))/3.5));
+    float left=edge-t+(grain-.5)*.093;
+    float front=1.-smoothstep(.004,mix(.048,.031,chair),abs(left));
+    float light=1.-smoothstep(-.02,.19,left);
+    float alive=smoothstep(-.027,.017,left);
+    vec3 ice=mix(vec3(.375,.49,1.),vec3(.68,.93,1.),grain);
+    vec3 amber=mix(vec3(1.,.63,.31),vec3(1.,.96,.72),grain);
+    vec3 rim=mix(ice,amber,chair);
+    float flash=exp(-abs(left)*12.0)*.45;
+    old.rgb=mix(old.rgb,rim,(light*.78+flash*.16)*min(1.,power));
+    old.rgb+=power*front*vec3(.43,.44,.44)+rim*flash*power;
+    float memory=clamp(.5+.5*sin(p.x*.023+p.y*.036+t*6.),.0,1.);
+    old.rgb+=dim*chair*max(luma-.51,.0)*vec3(.64,.53,.52)*(.22+.5*memory);
+    old.a*=alive*(1.-.55*chair*smoothstep(1.82,2.73,t));
+    return old;
+}
 vec4 texel(sampler2D tex,vec2 uv,float level){
     vec4 c=textureLod(tex,uv,level);
     return vec4(c.rgb*c.a,c.a);
@@ -37,6 +120,7 @@ void fragment(){
         float aa=clamp(ink.a+.118*(ink.a-surround.a*.25),0.,1.);
         COLOR=vec4(clamp(rgb,vec3(.0),vec3(1.)),aa)*tint;
     }
+    if (farewell>=0.0 && COLOR.a>0.001) { COLOR=depart(COLOR,UV,TEXTURE_PIXEL_SIZE,ash_local); }
 }
 """
 const HORN_LENGTH := .57
@@ -203,6 +287,7 @@ func _exit_tree() -> void:
 	_restore()
 
 func cancel(wait: float=.0) -> void:
+	if ash_t>=.0:moonfall_end()
 	recoil_left=.0
 	_restore()
 	ready_pose=""
@@ -367,6 +452,7 @@ func _animate() -> void:
 		_gesture()
 		belly+=Vector2(fit_x,float(mount[4])+451.)
 		_take_hit()
+		if ash_t>=.0:_farewell_pose()
 		_seated_joints()
 		_pose_trace()
 		if tracing and CONTACT.has(action):_audit_contact()
@@ -656,9 +742,11 @@ func _mesh(id: String,n: int,m: int) -> void:
 
 func _submit(id: String,points: PackedVector2Array,c: Color) -> void:
 	var geo:Array=meshes[id]
+	if ash_sampling:_grain_mesh(id,points)
 	RenderingServer.canvas_item_add_triangle_array(get_canvas_item(),geo[2],points,PackedColorArray([c]),geo[1],PackedInt32Array(),PackedFloat32Array(),ATLAS.get_rid())
 
 func _part(id: String,basis: Transform2D,tint: Color=Color.WHITE) -> void:
+	if ash_sampling:_grain_rigid(id,basis)
 	var b:Array=PARTS[id]
 	draw_set_transform_matrix(basis)
 	draw_texture_rect_region(ATLAS,Rect2(b[4],b[5],b[6],b[7]),Rect2(b[0],b[1],b[2],b[3]),tint,false,true)
@@ -836,7 +924,7 @@ func _crystal(center: Vector2,energy: float) -> void:
 		_glow(q,Vector2.ONE*18.,ICE,energy*.71)
 
 func _draw() -> void:
-	if not hidden_source:return
+	if not hidden_source or (ash_t>=3.0 and ash_tier>=0):return
 	# A soft shadow remains on the floor. The single luminous ring is
 	# supplied by the director, using the current boot contact above.
 	var floor_center:=Vector2(support_x,-17.)
@@ -846,6 +934,7 @@ func _draw() -> void:
 	_wing(1.)
 	_wing(-1.)
 	_actor()
+	if ash_sampling:_release_grains()
 
 const SCORE := {"collision_course":["arc",0.11,0.246,0.48,0.84,0.96,-0.035],"comet":["arc",0.096,0.23,0.44,0.81,1,0.09],"strike_regent":["arc",0.055,0.149,0.227,0.447,0.64,-0.13],"kingly_kick":["arc",0.083,0.216,0.44,0.76,0.96,-0.5],"solar_strike":["arc",0.104,0.239,0.42,0.83,0.94,0.1],"shining_strike":["arc",0.092,0.204,0.43,0.69,0.82,-0.16],"sovereign_blade":["arc",0.15,0.311,0.58,1.04,1,0.24],"photon_cut":["arc",0.09,0.191,0.36,0.64,0.91,-0.1],"make_it_so":["arc",0.175,0.33,0.56,0.95,0.85,-0.4],"patter":["arc",0.099,0.209,0.455,0.83,0.57,-0.23],"meteor_shower":["fall",0.159,0.306,0.57,0.96,0.81,0.18],"falling_star":["fall",0.11,0.249,0.421,0.754,0.91,0.1],"minion_dive_bomb":["fall",0.153,0.27,0.47,0.86,0.77,0.02],"knockout_blow":["fall",0.126,0.213,0.425,0.78,0.89,0.3],"celestial_might":["fall",0.12,0.226,0.447,0.841,0.98,0.095],"heirloom_hammer":["fall",0.133,0.27,0.48,0.83,0.95,0.16],"beat_into_shape":["fall",0.098,0.198,0.42,0.75,0.825,0.28],"refine_blade":["fall",0.17,0.44,0.69,0.98,0.72,0.24],"crash_landing":["fall",0.174,0.383,0.67,0.97,0.942,0.36],"crush_under":["fall",0.33,0.667,0.923,1.391,1,0.25],"hegemony":["fall",0.113,0.229,0.49,0.773,0.83,0.255],"hammer_time":["fall",0.28,0.45,0.71,1.045,0.86,0.16],"plot":["fall",0.18,0.37,0.51,0.86,0.62,0.06],"gamma_blast":["press",0.113,0.234,0.55,0.925,1,-0.155],"minion_strike":["press",0.071,0.183,0.338,0.661,0.7,-0.025],"kingly_punch":["press",0.102,0.19,0.384,0.711,0.86,0.02],"crescent_spear":["press",0.141,0.251,0.492,0.832,0.978,-0.31],"constellation":["gift",0.19,0.39,0.76,1.14,0.85,-0.14],"largesse":["gift",0.242,0.493,0.77,1.159,0.9,0.13],"supermassive":["gather",0.12,0.323,0.517,0.9,0.925,-0.046],"dying_star":["gather",0.112,0.239,0.509,0.954,1,0.064],"wrought_in_war":["gather",0.12,0.35,0.59,0.863,0.73,0.03],"summon_forth":["gather",0.22,0.489,0.719,1.085,0.865,0.02],"the_smith":["gather",0.235,0.431,0.721,1.21,0.84,0.15],"convergence":["gather",0.194,0.55,0.747,1.075,0.9,0.09],"gather_light":["gather",0.186,0.581,0.83,1.27,0.74,-0.12],"know_thy_place":["gather",0.148,0.369,0.71,1.105,0.93,-0.17],"tyranny":["gather",0.185,0.445,0.678,1.114,0.68,0.035],"the_sealed_throne":["throne",0.218,0.622,0.97,1.556,1,0],"black_hole":["well",0.336,1.29,1.458,1.89,1,0],"venerate":["lift",0.146,0.389,0.676,0.993,0.75,0.065],"radiate":["lift",0.18,0.356,0.737,1.21,0.998,-0.342],"spoils_of_battle":["lift",0.205,0.523,0.81,1.133,0.86,0.11],"furnace":["lift",0.167,0.344,0.583,0.88,0.762,-0.18],"child_of_the_stars":["lift",0.301,0.764,1.24,1.78,0.85,0.1],"terraforming":["lift",0.283,0.814,1.073,1.47,0.93,-0.06],"manifest_authority":["lift",0.211,0.565,0.94,1.297,0.77,-0.03],"royalties":["lift",0.226,0.49,0.804,1.24,0.81,0.22],"hidden_cache":["lift",0.124,0.416,0.69,1.074,0.803,0.025],"genesis":["lift",0.356,0.816,1.352,1.814,0.99,-0.132],"pillar_of_creation":["lift",0.368,0.758,1.155,1.586,0.904,-0.23],"bundle_of_joy":["lift",0.176,0.413,0.7,1.12,0.834,-0.086],"glow":["sun",0.18,0.923,1.322,1.877,1,0],"defend_regent":["guard",0.043,0.157,0.317,0.546,0.84,0.07],"minion_sacrifice":["guard",0.129,0.285,0.595,0.937,0.94,0.185],"bulwark":["guard",0.16,0.354,0.653,1.012,0.94,0.05],"cloak_of_stars":["guard",0.136,0.41,0.73,1.078,0.86,-0.025],"particle_wall":["guard",0.145,0.316,0.575,0.99,0.92,0.24],"neutron_aegis":["guard",0.104,0.297,0.708,1.069,0.86,0.086],"glitterstream":["guard",0.168,0.416,0.834,1.211,0.834,0.173],"i_am_invincible":["guard",0.215,0.538,0.874,1.303,1,-0.126],"parry":["parry",0.252,0.455,0.709,1.147,1,0],"seven_stars":["guide",0.117,0.282,0.656,1.09,0.885,-0.127],"begone":["guide",0.116,0.276,0.461,0.84,0.79,0.34],"charge":["guide",0.16,0.37,0.57,0.856,0.814,0.285],"guards":["guide",0.184,0.428,0.719,0.964,0.748,0.105],"astral_pulse":["guide",0.115,0.284,0.619,0.883,0.92,0.062],"seeking_edge":["guide",0.239,0.507,0.865,1.314,0.89,-0.135],"sword_sage":["guide",0.244,0.546,0.983,1.435,0.945,-0.23],"reflect":["guide",0.194,0.503,0.811,1.195,0.745,0.115],"bombardment":["guide",0.237,0.46,0.694,1.07,0.926,-0.24],"guiding_star":["guide",0.127,0.236,0.542,0.83,0.832,-0.12],"alignment":["guide",0.212,0.518,0.78,1.17,0.8,0.05],"glimmer":["guide",0.157,0.347,0.576,0.891,0.6,0.3],"spectrum_shift":["guide",0.218,0.54,0.844,1.164,0.82,0.01],"conqueror":["guide",0.173,0.421,0.743,1.19,0.941,-0.235],"royal_gamble":["guide",0.125,0.266,0.623,1.02,0.751,-0.024],"quasar":["guide",0.114,0.246,0.45,0.798,0.91,-0.08],"resonance":["guide",0.15,0.276,0.56,0.928,0.694,0.084],"foregone_conclusion":["guide",0.183,0.453,0.793,1.16,0.77,0.152],"decisions_decisions":["guide",0.164,0.391,0.681,0.991,0.681,0.212],"orbit":["guide",0.245,0.634,0.892,1.406,0.917,0.041],"arsenal":["guide",0.248,0.573,0.884,1.249,0.954,-0.078],"tutor":["guide",0.189,0.523,0.781,1.132,0.77,0.125],"cosmic_indifference":["look",0.132,0.355,0.843,1.297,0.66,0.6],"pale_blue_dot":["look",0.24,0.784,1.267,1.691,0.73,-1],"monarchs_gaze":["look",0.072,0.304,1.155,1.766,1,1],"monologue":["look",0.2,0.53,1.071,1.637,0.756,-0.61],"prophesize":["look",0.214,0.632,0.987,1.322,0.795,0.875],"void_form":["look",0.162,0.576,1.03,1.551,0.99,-0.431]}
 # Joint offsets are in the seat's bind space, independently evaluated each tick.
@@ -1643,3 +1732,324 @@ func _chair_xf() -> Transform2D:
 	var z:=.836-.253*step
 	var bob:=1.6*sin(clock*2.25-.31)*(1.-step)
 	return Transform2D(-.038*step,Vector2.ONE*z,.0,Vector2(12.-168.*step,-9.-66.*step+bob))
+
+
+# Moonfall. This layer uses the actor and chair in the approved atlas. No
+# texture readback or screen snapshot. All values are local, in rig units.
+const FALL_SAMPLES := {"seat":[252300622,164440301,71723443,194844059,250461947,233451331,229487362,205329832,180199903,108738315,234623717,87983197,121950560,246488324,53265591,169209084,196551148,213098784,247950865,221289796,204284671,244996972,192831844,195613068,165415582,238889411,252358178,146352231,169532165,236464645,179709119,53416686,237149652,244025211,185956527,83750011,237522461,89727430,228428350,191225315,257381562,150582525,182320759,76380335,264487118,195826091,230906110,235089296,58560746,202109539,191683201,181574953,139130627,98319516,175940269,205138531,234413848,215911786,184115754,226930718,194594445,207259424,234311779,202959424,205075033,203160452,218916849,180613290,158773430,190504313,144981409,159137565,260470856,184239593,193492464,71104829,189751491,217747638,158985406,172442694,164042911,239738312,245137156,197032086,264579194,247393068,223144478,235443954,167587318,231575308,254631320,147061032,149119173,233579212,109864169,257993987,252304801,236472846,144092308,247407976,261320941,152415294,215886229,149808704,71593456,207193855,228681078,235429640,80566428,163191356,231924049,176576744,227576064,74747251,132893235,209525121,77988223,244064653,244188899,155455783,172917826,194175182,91738479,196440307,161007832,252625204,133020103,97015093,235495082,128352436,200563078,177010178,216946048,159949019,234430154,109336913,219603199,132903684,197507511,159173202,234402436,208193121,219999819,185954827,160344502,161236763,202066542,223603064,235552473,235470494,260392039,167594084,241002222,253341106,237514282,124546976,205003458,237457043,215571805,234316501,235573951,235289050,233293943,234641138,180861098,165848302,241455313,193771153,169383399,232743139,75343020,173339882,197893726,256281682,234384911,231565677,242347373,245939544,238310712,145301726,233402140,216454389,234451734,191801143,231316117,96984413,73809297,87851158,234523350,184893626,97013050,238524011,214712868,242345403,239755781,182677715,243049434,229303428,58425165,73275591,129729453,157781285,222067259,256381368,158111215,49780099,252201327,135220281,194858621,158097207,219128952,246054440,238733158,190484834,136466725,238325078,255301116,191274094,80622717,235284953,235577033,215530649,163455523,194906765,175002196,247596442,254319973,241635806,193864150,87812275,261889332,230341781,246095418,167614147,60193140,127184002,206979564,236506784,139917581,178952757,182421812,79567075,217831773,138099353,187785528,260169060,73340083,205198779,128330970,252795220,75351242,235504308,222911792,186125427,176391425,180236915,235517645,59160965,175936082,165440299,154590526,231871843,144209053,74309868,235592375,239224085,234417910,241642115,196789880,206257950,246688988,172043486,210351761,153653410,221159835,196991636,163543324,248985190,177932428,58073441,262439094,234642147,196236659,234976652,201056492,256142617,169131506,229993585,235498153,189220897,228079038,236202243,57007525,148015440,74304741,251506090,76430481,57396522,148350211,204084419,227771635,181887197,256366051,231689443,77103706,237850074,165110914,243850650,236401368,161192365,207286641,134939285,194302152,234456753,137857268,215375093,199607805,233466394,252289467,178132346,61295944,255354308,192459907,181885146,99104081,67833078,222168838,236682964,250643719,242137871,77421875,171832400,80168305,156961049,250460920,161138535,208243938,125000923,142470577,233190902,186529441,222208393,227294714,209858873,201222613,154988773,258828666,183148161,55966102,206270795,235523917,196977751,259682613,196819315,186104991,177901914,183084171,238140791,94012245,188529894,158080584,198916697,128357652,253350324,193755791,236141992,181119480,129224015,152826723,154926864,125491835,63478087,221413637,143224998,187559399,235122080,174757454,167217635,226936879,261656945,169738837,207133272,203972206,224213579,73693547,81536235,156442857,235613909,235599596,217202929,239567424,152857199,188598744,222059664,164043858,84801641,235476670,98040144,193523172,79506637,235554520,129174732,174464265,196358290,74846616,234468067,196439475,159853644,250042911,59085114,168579758,203019360,214877268,186211779,254830853,74156272,84804379,235446028,148382064,92826938,85682383,252170741,248020433,166547052,151251261,162129518,225162707,168304795,186033410,80595230,241941372,66778359,200193833,158250407,187521810,253996236,176033443,237841877,246090610,239492557,184970368,234394110,157719740,235142393,142105661,235374732,234537492,251174270,85868254,162055541,234055016,240923549,205225491,250307123,194774512,250323400,234541760,131762825,183935119,155827296,195485917,131323200,259990811,148454628,189766974,73714037,240789958,179585414,151836144,162998430,235475720,234550962,185960618,266859007,79021434,154915589,227893727,260974912,185263745,77453573,261385405,183433408,221432033,253496675,238538320,175217081,161081452,214269150,201706957,191376463,229046774,81246605,227688821,267994442,252483966,182378692,91868483,204181003,187603507,250805565,230736185,240584892,252369212,251293105,133009877,180027541,185037017,235520683,181555446,117081296,73333925,246078313,250452401,232356624,212434276,236765646,170382643,238756379,154935069,197797635,251317795,231710970,191763952,195487855,265386252,60780321,236131579,185308665,235635386,206157162,251011520,56365757,112276886,53762422,209906907,235228283,165349791,262478249,238260627,134468831,209521188,137824599,150131112,163513904,236571348,251612993,240698799,183187876,245153166,204186889,238311644,204283297,83602630,253255051,233613024,251437444,243791336,235464440,236460613,237827531,168145048,169224266,94930337,230932742,228265358,226677121,163095606,75446426,151705719,253403562,75047176,238797196,227400207,254523824,231919837,144427166,78924135,69943556,61212989,241465650,170479725,154033730,235622123,203187634,226746795,234337977,74426532,243608048,223105593,79259934,234033554,232181229,218554759,228270998,74265909,153001166,256396680,241821140,200961680,174747185,240597168,233454234,181035400,215639236,242901452,223545561,167613530,213477124,177143320,230838658,234375878,207244482,87376199,183008407,248670493],"throne":[103092727,132746100,250252185,96077173,128849422,106307918,71035462,142393151,200071496,253012275,111041091,247314280,16471605,226807891,68803936,249054509,248924328,202523812,133822305,248740945,94042573,202140572,245535086,94134795,192785941,98217651,173460703,210895042,108347902,215437902,237694728,107092175,157432131,75150933,106097014,231446120,230860183,247750922,66606716,29137716,38320535,65587942,216383066,204266307,211917093,91568340,94203394,72932727,201601574,139991385,249869563,181788790,177429713,94179972,134828741,239246455,153941853,66612937,247641238,97132418,192274485,123797790,203612319,133786278,197367045,263088976,202797251,96197040,26395104,215413328,106177849,109367610,87789064,247180786,165557024,247863589,207300032,65570513,83130755,179506721,126479254,96073162,74096474,202216767,196436195,135867142,54058258,90770705,226222546,94146242,70834466,208756105,211055843,81005902,251213025,207985198,93134347,103132483,139324764,88757189,97103250,170622522,226819162,218864330,245028641,250000959,231620201,247839302,90982795,193632794,94159467,88746563,248957217,152828223,80203102,248898119,239210933,92883244,95265185,100295424,133813972,75331413,95241966,260219176,92879280,226738775,65581779,195999400,101346079,166473437,177752970,162365326,231229253,214378053,77099865,247833171,183866526,77138341,248772684,136922845,156120005,81608139,34474605,30217095,156370250,26965858,152976699,130635611,250261039,243428660,247924986,100296320,90840582,82714185,184227450,196358191,205178722,101161333,238946953,205759612,250070277,65587851,153837174,155840847,173536858,96052616,88642322,206975171,255058981,244533643,155100464,86530857,58201748,198124148,20693308,69793234,92036711,197808376,219699766,267838790,262319509,122163455,251278885,136932969,190124262,103282050,84784868,193861603,89006847,229798435,95208965,96117517,203284445,180271946,134844326,186880231,232885661,216373851,111595973,247869004,83129731,109309438,94026140,111354339,247848105,238979015,134831772,173223196,42826226,107406768,71910873,161381020,248784134,82541438,178784506,176627850,248971554,116047685,94963049,201597485,183010548,69843424,171734895,196804461,247668853,259332200,111351237,66642631,112562580,249051468,255681149,116026612,84891981,64690057,212113502,101590567,155313449,225879173,221516907,249071047,112494940,93073029,198088984,204103656,87925545,110428644,39577532,236873355,112477645,70038076,230375144,75135553,249067961,253031522,230818232,71090754,258686640,65748908,60505047,78356388,148341978,43569370,192095754,91012492,138612290,237128151,173501667,156794707,249063924,72950232,186804379,152193389,110522900,238911437,264646806,134841115,164701605,153228610,93104802,155350370,108231896,120075637,198478061,81497961,171115082,198130338,255319848,155324731,247678055,205932749,172990097,80376764,93981992,247657609,94977386,112006005,247837854,244547658,113138388,134841187,132770461,93079177,75112945,250420127,164141378,239260776,73140779,135782157,242616584,127534927,245629191,94192303,64516711,248707210,223500847,239842227,206958138,103264643,165370230,69798376,205687083,201024792,249016087,204144929,187457022,200176238,192023016,109457904,43751737,210552699,112475614,251122444,182160046,173407360,196613843,61940204,176022974,74170034,209870320,111391063,185919605,232958428,214797582,23492130,202022881,65885050,240997319,186027091,133814077,204897582,248922394,248153639,79566266,95615369,215159092,81420218,103285125,106275329,88766983,260218400,184110591,97309219,237919500,61724364,65574608,238121247,187826669,227063263,197672153,104603906,179812922,40336116,192289000,85815142,249054563,249936153,177567976,110891279,93115908,80206266,204855556,196951442,238855498,95774052,249056656,26990912,133424432,154690074,73985512,252024118,112576949,248979711,93935031,197811461,84687189,248810760,211997261,211163363,103653784,247672052,104246783,197709376,195345645,116510180,113514903,72875559,225891472,226891874,222046100,104692005,249879843,134862573,47851755],"rail":[247514488,73580007,94693957,53398363,228674823,195124490,92474658,180553548,209002851,112811468,94629225,208994670,141857575,197310355,149867046,199847267,73985558,90970690,94693671,235862912,242882091,92980603,51755917,102239422,155262693,184798464,69055113,66756123,202279522,264522065,239939994,70517393,242869813,213649782,59442670,101665522,71711372,90651197,79257162,202735942,245743853,197061394,94681572,187926300,234685128,90920438,248573162,94592342,104091890,186534204,100493549,91440620,101111985,251743579,200212856,189221041,97911040,156084792,73212590,104693952,203669334,241868066],"restSleeve":[202837745,256380605,217551420,64089295,251156223,37144890,241712653,142346826,124078808,206938698,80771213,105129732,224813647,115705132,229185004,157625188,213323439,40908029,100903745,255233612,110317423,188416481,162029404,238885397,180406902,228814536,199011038,217242235,238097318,101738077,175704913],"restHand":[147348039,229936638,146154652,250999594,234262314,135846546,173398189,230106407,232000665,243614295,235113932,230952168,228802954,123112502],"strikeUpper":[238406291,239436389,89783570,239301459,80621089,72787399,240243584,44056250,242438118,79559184,74064361,213236506,171050501,241445805,78324274,21528346,239412860,95507373,23695611,202754950,77242772,240228926,246800007,267715055,185008849,239119990,82578768,65699429,204893956,240219800,215528897,227081648],"strikeSleeve":[191672719,85979211,210814662,63718015,120202589,175514179,68238885,176000516,214156884,116728614,62270835,57738840,188442224,76561190,259606842,255456720,262794685,227762958,55927238,264856953,168643839,148624583,149197694,246541001,251209185,175887602,140629850,235001759,209873790,211056274,212116120,260632255,104525011,133768942,249728753,253046439,117167713,260327100,140156229,130770299,233324963,214787443,51554871,149356034,136340225,251758312,154918361,258082552,246977124,264800858,199610882,261751276,139991801,77794873,227603391,251945692,265401023,112867582,144725665,262787584,205962897,229142182,238746142,130704742,265359068,222341836,96730924,64241087,153667901,244380457,241490536,236093039,152828100,127671884],"strikeHand":[238817758,219057846,218895180,230880639,182294367,194352733,233230814,185494049,188305342,233086309,233222492,232960170,230818082,195673013,166674109,174565065,225186467,199956999,169330883],"wing":[167156496,245650848,246048136,206711392,128597226,228117963,244936240,150255317,184025795,221761919,193346026,120176566,188039964,201680428,179778049,244914832,235526617,154578710,151725153,171631715,171169402,243888694,229085754,183166371,250196346,241607960,195330602,233515418,180850373,236455302,213226966,237615381,209235755,152210079,251217256,259241455,110617784,249136501,227073456,180908868,198526413,181530207,241634750,227092363,155687731,218746092,211298025,232340716,156604144,153466611,173274821,245727950,229064912,247009545,200696488,223977420,216653252,159671958,244903257,247025023,243838350,248068467,206232699,211306199,224797973,232126891,253218489,149288658,199714325,241867957,233202112,221798053,192566130,107773320,236575119,121236618,253320835,243823217,201802276,136963177,198792030,247036828,85419974,160957642,254117161,234353033,173283941,157491868,214616490,234470870,224940385,250656563,228166787,247034244,245974408,188085620,233211308,202741294,210141710,238596860,238560442,226041133,114678482,175400520,242785651,173328046,209130388,201751127,235299240,168890173,201814764,147925768,200856432,233221959,240680576,169096704,204078744,243753395,151526611,206778038,227235972,82277303,212398898,202870497],"tail":[239540025,181324426,260754803,84209662,259607832,159017547,151788874,167423492,258444017,214416690,168475943,246062806,93039357,232594042,229824431,235063256,172880508,265950536,157785038,265741129,187426856,87380971,259257252,205111935,166559410,162275055,126558899,251266495,229250760,198983437,212546273,74386862,240956009,156792798,131746062,185685959,214721112,266939716,166631433,167663271,177862468,247080566,127047555,206781407,239506273,259749291,228326076,248210880,184941470,222505826,161371777,168411970,245643142,246640435,261346203,263754861,112880196,159351291,244128269,260156377,254437835,179955006,208484760,258192131,223190570,123186466,265793276,181131996,160032150,199715741,259556468,252837733,266687270,241295299,156771258,130474675,181855161,227260863,150380753,231369025]}
+const ASH_SHADER := """
+shader_type canvas_item;
+render_mode blend_add,unshaded;
+// Shared, in the body's own model space. No screen sampling or TIME.
+// k=0 body/garments, 1 wings and tail, 2 throne and the front armrest.
+uniform float farewell = -1.0;
+uniform float quality = 1.0;
+float scatter(vec2 v){
+    vec3 a=fract(vec3(v.xyx)*vec3(.1031,.1030,.0973));
+    a+=dot(a,a.yzx+33.33);
+    return fract((a.x+a.y)*a.z);
+}
+float mist(vec2 v){
+    vec2 tile=floor(v),f=fract(v);
+    f=f*f*(3.0-2.0*f);
+    return mix(mix(scatter(tile),scatter(tile+vec2(1,0)),f.x),
+               mix(scatter(tile+vec2(0,1)),scatter(tile+vec2(1,1)),f.x),f.y);
+}
+float parting(vec2 p,float k){
+    float tide=.084*sin(.021*p.x+.009*p.y)+.052*sin(.029*p.y-.015*p.x);
+    float base=0.;
+    if (k>1.5){
+        float h=clamp((-p.y-45.)/895.,0.,1.);
+        base=1.78+.89*h+.039*sin(.013*p.x)+tide*.54;
+    }else if(k>.5){
+        base=.86-.34*smoothstep(52.,336.,abs(p.x+35.))+tide*.87;
+    }else{
+        float h=clamp((-p.y-95.)/568.,0.,1.);
+        float face=1.-smoothstep(46.,148.,length(p-vec2(15.,-623.)));
+        base=.55+.79*h-.27*smoothstep(54.,210.,abs(p.x-13.))+.115*face+tide*(1.-.91*face);
+    }
+    return base+.23*(mist(p*.023)-.5)+.14*(mist(p*.067)-.5);
+}
+varying vec2 ray;
+varying vec4 spark;
+varying float flare;
+varying float jewel;
+vec2 return_path(float u,float side){
+    vec2 start=vec2(1.,-529.);
+    vec2 crest=vec2(-110.,-897.);
+    float a=sin(3.14159265*u);
+    float span=sin(5.42*u+.25);
+    return mix(start,crest,u)+vec2(a*(165.*span+side*63.),-a*37.*cos(5.8*u+side*.52));
+}
+void vertex(){
+    ray=UV;
+    float kind=floor(COLOR.g*4.+.5);
+    float b=COLOR.b;
+    float r=COLOR.r;
+    float q=scatter(VERTEX+.156*r);
+    float w=scatter(vec2(VERTEX.y*1.14,VERTEX.x*2.68)+.479);
+    float z=scatter(vec2(q,w)*117.);
+    float chair=step(1.5,kind);
+    float tier=.56+quality*.22;
+    float age=farewell-parting(VERTEX,kind)+.029+.052*(q-.5);
+    float life=mix(.72+.96*w,.53+.52*w,chair);
+    float u=clamp(age/life,.0,1.);
+    float lift=u*(1.65-.65*u);
+    vec2 rest=VERTEX;
+    float is_hero=step(2.5,kind);
+    vec2 at=rest;
+    float a=0.;
+    float size=0.;
+    float angle=0.;
+    vec3 color=vec3(1.);
+    flare=0.;jewel=is_hero;
+    if(kind>3.5){
+        jewel=0.;
+        float v=rest.x, side=rest.y;
+        float j=scatter(vec2(v*144.,side));
+        float f=1.5*smoothstep(-.015,1.34,(farewell-1.0)*.88);
+        float behind=f-v;
+        vec2 locus=return_path(v,side);
+        float radial=5.+20.*sin(v*3.14)+17.*max(.0,behind);
+        at=locus+radial*vec2(q-.5,j-.5)+vec2(-37.,-76.)*max(0.,behind);
+        a=smoothstep(-.027,.021,behind)*(1.-smoothstep(.02,.52,behind))*(.60+.40*sin(v*191.+farewell*4.75));
+        a*=smoothstep(.0,.21,v)*(1.-smoothstep(.88,1.,v));
+        size=9.+9.*j;
+        color=mix(vec3(.51,.57,1.),vec3(1.,.82,.59),v);
+        if(quality<.1 && j>.52)a=0.;
+    }else if(is_hero>.5){
+        // A single fixed glint remains on the crown, with no screen flash.
+        float awake=smoothstep(.93,1.48,farewell);
+        float journey=smoothstep(.0,1.,(farewell-1.0)*.88);
+        float head=1.-smoothstep(.0,.31,abs(farewell-1.32));
+        float arrive=1.-smoothstep(.0,.26,abs(farewell-2.1));
+        float pulse=1.-smoothstep(.0,.31,abs(farewell-2.735));
+        float fade=1.-smoothstep(2.82,3.46,farewell);
+        float scale=(.38*head+.28*awake+.27*arrive+.72*pulse)*fade;
+        a=min(1.,head*.84+awake)*fade;
+        at=return_path(journey,0.);
+        at.y-=smoothstep(2.69,3.6,farewell)*59.;
+        size=219.*scale*tier;
+        angle=.13*sin(4.*farewell);
+        color=mix(vec3(.58,.83,1.),vec3(1.,.79,.49),journey);
+        flare=1.;
+    }else{
+        float d=(rest.x+52.)*.0029;
+        float flow=sin(.007*rest.y+q*1.22+u*2.1);
+        // Displace in the direction of the wind, then let the trail disperse.
+        float wind=-.45-.8*u;
+        float swirl=.6+1.8*z;
+        float scatter_x=(q-.5)*(195.+166.*w)+d*172.+flow*89.;
+        float angle0=r*6.28318;
+        at.x+=wind*(54.+w*162.)*u+scatter_x*lift+(sin(angle0+u*swirl)-sin(angle0))*(15.+28.*z);
+        at.y-=lift*(151.+w*289.+z*128.)*(1.-.34*chair)+u*u*52.;
+        at.y+=(cos(angle0+u*swirl)-cos(angle0))*(9.+19.*w);
+        a=smoothstep(.0,.12,u)*(1.-smoothstep(.34,1.,u));
+        a*=.82+.18*cos(10.*u+angle0);
+        float big=smoothstep(.834,1.,z);
+        float twinkle=pow(max(0.,cos(10.*u+4.*q)),6.);
+        flare=big*(.18+.82*twinkle);
+        size=(7.4+8.8*r+5.5*b+71.*flare)*(.67+.33*tier);
+        angle=big>.0?.18*sin(3.*u):.42+.54*(q-.5);
+        a*=.56+.28*b+twinkle*.49+flare*.45;
+        if (chair<.5) {
+            float carry=smoothstep(.19,.95,u)*(.24+.61*r);
+            vec2 sweep=return_path(clamp((farewell-1.0)*.88-.14-.32*q,0.,1.),z>.5?1.:-1.);
+            at=mix(at,sweep+vec2((r-.5)*217.,(w-.5)*84.),carry*smoothstep(.87,1.56,farewell));
+        }
+        float is_warm=max(chair*.69,smoothstep(.75,.93,r));
+        vec3 cool=mix(vec3(.384,.319,1.),vec3(.45,.83,1.),q);
+        color=mix(cool,vec3(1.,.76,.38),is_warm);
+        color=mix(color,vec3(1.,.97,.91),.37*b+.18*flare);
+        if(w>min(.99,.45+.275*quality))a=0.;
+    }
+    float ca=cos(angle),sa=sin(angle);
+    vec2 offset=vec2(ca*UV.x-sa*UV.y,sa*UV.x+ca*UV.y);
+    spark=vec4(color,a*tier);
+    VERTEX=at+offset*(a>.001?size:0.);
+}
+void fragment(){
+    vec2 p=abs(ray);
+    float r=length(p);
+    float center=exp(-r*r*38.);
+    float halo=exp(-r*4.)*(1.-smoothstep(.58,.99,r));
+    float beams=exp(-min(p.x,p.y)*90.)*pow(1.-min(1.,r),2.4);
+    float diamond=1.-smoothstep(.047,.185,p.x+p.y);
+    float line=max(beams,diamond);
+    float glow=mix(center*.78+halo*.78,halo*.38+line*1.38,flare);
+    if(jewel>.5){
+        vec2 t=vec2(p.x,p.y*.65);
+        float blade=exp(-min(t.x,t.y)*165.)*max(0.,1.-r);
+        float star=1.-smoothstep(.034,.067,t.x*t.y*17.+(t.x+t.y)*.12);
+        glow=halo*.75+blade+star;
+    }
+    vec3 hue=mix(spark.rgb,vec3(1.,.985,.95),min(.88,center+.5*line*flare));
+    COLOR=vec4(hue,clamp(glow*spark.a,0.,1.));
+}
+"""
+var ash_t := -1.0
+var ash_tier := 1
+var ash_sampling := false
+var ash_cloud: Node2D
+var ash_material: ShaderMaterial
+var _origins := PackedVector2Array()
+var _labels := PackedColorArray()
+var _end_queued := false
+
+func moonfall_begin(t:float,tier:int) -> void:
+	cancel()
+	recoil_left=.0
+	ash_t=t
+	ash_tier=tier
+	_end_queued=false
+	moonfall_tick(.0,t,tier)
+	if tracing:print("MOONFALL begin t=",snappedf(t,.001)," tier=",tier," pos=",global_position)
+
+func moonfall_end()->void:
+	ash_t=-1.
+	ash_sampling=false
+	_end_queued=false
+	_clear_stardust()
+	if is_instance_valid(material):material.set_shader_parameter("farewell",-1.)
+	queue_redraw()
+
+func _clear_stardust() -> void:
+	_origins.clear()
+	_labels.clear()
+	if is_instance_valid(ash_cloud):
+		ash_cloud.hide()
+		ash_cloud.queue_free()
+	ash_cloud=null
+	ash_material=null
+
+func moonfall_tick(delta:float,t:float,tier:int) -> void:
+	if not is_instance_valid(source) or not source.is_inside_tree():
+		cancel()
+		return
+	if not hidden_source:
+		if source.modulate.a>.0001:old_alpha=source.modulate.a
+		hidden_source=true
+	source.modulate.a=.0
+	if ash_tier!=tier:
+		if tier<0:_clear_stardust()
+		_end_queued=false
+		ash_tier=tier
+	if _end_queued:return
+	ash_t=t
+	transform=get_parent().get_global_transform_with_canvas().affine_inverse()*source.get_global_transform_with_canvas()*Transform2D(0.,Vector2.ONE*1.235,0.,Vector2(0.,-22.))
+	visible=source.is_visible_in_tree()
+	modulate=Color(1.,1.,1.,old_alpha)
+	z_index=0
+	show_vfx=false
+	age=t
+	clock+=delta*(1.-smoothstep(.14,.81,t))
+	if t<1.94 or delta==.0:_animate()
+	var inverse:=global_transform.affine_inverse()
+	material.set_shader_parameter("home",global_position)
+	material.set_shader_parameter("basis_inv",Vector4(inverse.x.x,inverse.y.x,inverse.x.y,inverse.y.y))
+	material.set_shader_parameter("farewell",t)
+	material.set_shader_parameter("quality",float(tier))
+	if tier>=0 and t>=.28 and t<2.96 and not is_instance_valid(ash_cloud):
+		ash_sampling=true
+	if is_instance_valid(ash_material):
+		ash_material.set_shader_parameter("farewell",t)
+		ash_material.set_shader_parameter("quality",float(tier))
+	if t>=3.64:
+		ash_sampling=false
+		_clear_stardust()
+		_end_queued=true
+		if tracing:print("MOONFALL finish tier=",tier)
+	queue_redraw()
+
+func _farewell_pose() -> void:
+	# Recoil before the exhale. The left hand keeps its contact with the
+	# armrest; elbow, eyelids, cloth, feathers and the two wing joints lag.
+	var t:=ash_t
+	var hit:=smoothstep(.0,.069,t)*(1.-smoothstep(.105,.36,t))
+	var bow:=smoothstep(.12,.59,t)
+	var rest:=smoothstep(.38,.91,t)
+	var fold:=smoothstep(.13,.60,t)
+	var open:=smoothstep(.015,.242,t)*(1.-smoothstep(.29,.74,t))
+	eyelid=clampf(.73*hit+smoothstep(.105,.345,t),.0,1.)
+	lean+=-.103*hit+.142*bow-.019*rest
+	neck+=-.062*hit+.197*smoothstep(.19,.59,t)-.024*rest
+	belly+=Vector2(4.*bow,6.*bow-2.*hit)
+	shoulder_shift-=.109*bow
+	elbow_shift+=.155*bow
+	hand_shift+=.211*rest
+	hem_shift+=-.07*hit+.12*rest
+	wing_angle+=.647*open-.36*fold
+	length_k+=.254*open
+	feathers+=-.43*open+.47*fold
+	cloth_drag+=-.041*hit+.033*bow-.082*smoothstep(.44,1.18,t)
+
+func _grain(p:Vector2,k:int,sample_code:int) -> void:
+	var index:=_origins.size()
+	_origins.append(p)
+	_labels.append(Color(float((index*89)%251)/250.,float(k)*.25,float(sample_code>>20)/255.,1.))
+
+func _grain_rigid(id:String,xf:Transform2D) -> void:
+	if not FALL_SAMPLES.has(id):return
+	var b:Array=PARTS[id]
+	var origin:=Vector2(b[4],b[5])
+	var extent:=Vector2(b[6],b[7])
+	var layer:=2 if id=="throne" or id=="rail" else 0
+	for code:int in FALL_SAMPLES[id]:
+		var uv:=Vector2(code&1023,(code>>10)&1023)*.0009765625
+		_grain(xf*(origin+uv*extent),layer,code)
+
+func _grain_mesh(id:String,points:PackedVector2Array) -> void:
+	if not FALL_SAMPLES.has(id):return
+	var dims:Vector2i
+	match id:
+		"seat":dims=Vector2i(39,49)
+		"strikeSleeve":dims=Vector2i(15,10)
+		"wing":dims=Vector2i(14,9)
+		"tail":dims=Vector2i(96,6)
+		_:return
+	var layer:=1 if id=="wing" or id=="tail" else 0
+	for code:int in FALL_SAMPLES[id]:
+		var grid:=Vector2(code&1023,(code>>10)&1023)*Vector2(dims)*.0009765625
+		var i:=int(grid.y)*(dims.x+1)+int(grid.x)
+		var u:=grid.x-floorf(grid.x)
+		var v:=grid.y-floorf(grid.y)
+		var p:=points[i].lerp(points[i+1],u)
+		var q:=points[i+dims.x+1].lerp(points[i+dims.x+2],u)
+		_grain(p.lerp(q,v),layer,code)
+
+func _release_grains() -> void:
+	ash_sampling=false
+	# The last light is the star from the crest, in the throne's own coordinates.
+	_grain(_chair_xf()*Vector2(-146.,-1062.),3,230<<20)
+	# Trails follow the same star and carry the last light into the moon.
+	for i in 162:
+		_grain(Vector2(float(i%81)/80.,-1. if i<81 else 1.),4,(i%27)<<20)
+	var field:=Node2D.new()
+	field.name="AstraMoonDust"
+	var dust_shader:=Shader.new()
+	dust_shader.code=ASH_SHADER
+	ash_material=ShaderMaterial.new()
+	ash_material.shader=dust_shader
+	ash_material.set_shader_parameter("farewell",ash_t)
+	ash_material.set_shader_parameter("quality",float(ash_tier))
+	field.material=ash_material
+	ash_cloud=field
+	field.draw.connect(_draw_grains)
+	add_child(field)
+	if tracing:print("MOONFALL grains ",_origins.size())
+
+func _draw_grains() -> void:
+	if _origins.is_empty() or not is_instance_valid(ash_cloud):return
+	var points:=PackedVector2Array()
+	var tex:=PackedVector2Array()
+	var colors:=PackedColorArray()
+	var indices:=PackedInt32Array()
+	var corners:=[Vector2(-1.,-1.),Vector2(1.,-1.),Vector2(1.,1.),Vector2(-1.,1.)]
+	for j in _origins.size():
+		var first:=points.size()
+		for c:Vector2 in corners:
+			points.append(_origins[j])
+			tex.append(c)
+			colors.append(_labels[j])
+		indices.append_array(PackedInt32Array([first,first+1,first+2,first,first+2,first+3]))
+	RenderingServer.canvas_item_add_triangle_array(ash_cloud.get_canvas_item(),indices,points,colors,tex)
