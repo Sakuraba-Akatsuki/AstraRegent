@@ -29,6 +29,7 @@
     <Compile Include="BaseLibSettingsBridge.cs" />
     <Compile Include="RitsuSettingsBridge.cs" />
     <Compile Include="CombatModelPicker.cs" />
+    <Compile Include="FinisherSpeedPicker.cs" />
     <Compile Include="AstraCombatBridge.cs" />
     <Compile Include="AstraKillShowPatch.cs" />
     <Reference Include="BaseLib" HintPath="$(WorkshopDir)/3737335127/BaseLib/BaseLib.dll" Private="false" />

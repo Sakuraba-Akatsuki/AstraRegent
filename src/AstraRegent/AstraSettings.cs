@@ -18,6 +18,9 @@ public sealed class AstraSettingsData
     public bool EnableCutin { get; set; } = true;
     public bool EnableKillShow { get; set; } = true;
     public int KillShowMinDamage { get; set; } = 80;
+    // Shared by the two solo finishers. Presentation timing never changes the battle clock.
+    public int KillShowSpeedPct { get; set; } = 100;
+    public int KillShowReportSeconds { get; set; } = 10;
     public bool EnableDeathShow { get; set; } = true;
     public bool EnableEnergyOrb { get; set; } = true;
     public bool EnableStarCounter { get; set; } = true;
@@ -159,6 +162,8 @@ public static class AstraSettings
         data.FxTier = Math.Clamp(data.FxTier, 0, 2);
         data.CardFrameStyle = Math.Clamp(data.CardFrameStyle, 0, 2);
         data.KillShowMinDamage = Math.Clamp(data.KillShowMinDamage, 0, 300);
+        data.KillShowSpeedPct = data.KillShowSpeedPct switch { 125 => 125, 150 => 150, _ => 100 };
+        data.KillShowReportSeconds = Math.Clamp(data.KillShowReportSeconds, 2, 10);
         data.SfxVolume = Math.Clamp(data.SfxVolume, 10, 130);
         data.OrbScalePct = Math.Clamp(data.OrbScalePct, 60, 160);
         data.StarScalePct = Math.Clamp(data.StarScalePct, 60, 160);
@@ -221,6 +226,8 @@ public static class AstraSettings
             ["enable_cutin"] = c.EnableCutin,
             ["enable_kill_show"] = c.EnableKillShow,
             ["kill_show_min_damage"] = c.KillShowMinDamage,
+            ["kill_show_speed_pct"] = c.KillShowSpeedPct,
+            ["kill_show_report_seconds"] = c.KillShowReportSeconds,
             ["enable_death_show"] = c.EnableDeathShow,
             ["enable_energy_orb"] = c.EnableEnergyOrb,
             ["enable_star_counter"] = c.EnableStarCounter,
@@ -249,6 +256,8 @@ public static class AstraSettings
         var c = Current;
         switch (key)
         {
+            case "kill_show_speed_pct": c.KillShowSpeedPct = value.AsInt32(); break;
+            case "kill_show_report_seconds": c.KillShowReportSeconds = value.AsInt32(); break;
             case "fx_tier": c.FxTier = Math.Clamp(value.AsInt32(), 0, 2); break;
             case "card_art_style": c.CardArtStyle = value.AsInt32(); break;
             case "orb_offset_x": c.OrbOffsetX = value.AsInt32(); break;

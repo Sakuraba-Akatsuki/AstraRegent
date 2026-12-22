@@ -3362,11 +3362,21 @@ func _spawn_feather_shower(pos: Vector2, count: int) -> void:
 func _showing_finisher() -> bool:
 	return is_instance_valid(_finisher) and _finisher.visible
 
+var _finisher_revealing_room := false
+
+func _resume_actor_before_reveal(show: CanvasLayer) -> void:
+	if not is_inside_tree() or is_queued_for_deletion() or show != _finisher:return
+	_finisher_revealing_room = true
+	# Reapply only the selected rig. Input, music and FX remain with the show.
+	_moon_step(0.0)
+
 func _play_kill_show(show: CanvasLayer, show_info: Dictionary) -> void:
 	if not is_inside_tree() or not bool(_get_setting("enable_kill_show", true)):
 		show.queue_free()
 		return
 	_finisher = show
+	_finisher_revealing_room = false
+	show.connect(&"uncovering_room",_resume_actor_before_reveal.bind(show),CONNECT_ONE_SHOT)
 	_clear_action_lock()
 	_reset_combat_juice()
 	_hover_dwell = 0.0
@@ -3605,7 +3615,7 @@ func _cp_shot_ready(key: int,id: String) -> bool:
 # Only load the portrait atlas when this client opts into the second look.
 var _moon_failed:=false
 func _moon_requested()->bool:
-	return _model_applied and not _dying and not _showing_finisher() and bool(_get_setting("enable_combat_model",true)) and int(_get_setting("combat_model_style",0))==1
+	return _model_applied and not _dying and (_finisher_revealing_room or not _showing_finisher()) and bool(_get_setting("enable_combat_model",true)) and int(_get_setting("combat_model_style",0))==1
 
 func _moonfall_tier()->int:
 	return _fx_tier() if bool(_get_setting("enable_death_show",true)) else -1

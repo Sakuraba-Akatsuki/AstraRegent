@@ -1,4 +1,7 @@
 extends CanvasLayer
+
+# The result layer is still active while its wipe uncovers the room.
+signal uncovering_room
 # Astra · 君王之剑. Only the live scene and isolated target meshes may contain enemies.
 # This interface is also used when a forecast is confirmed after the picture has started.
 const NIGHT:="res://astra_regent/show/night/"
@@ -17,7 +20,9 @@ const REST := DIR+"rest.ogv"
 const UI_BIT := 1 << 19
 const BASE := Vector2(1920.,1080.)
 const LENGTH := 12.20
-const HOLD_TIME := 10.0
+const DEFAULT_REPORT_SECONDS := 10
+var _film_speed := 1.0
+var _report_seconds := float(DEFAULT_REPORT_SECONDS)
 const EXIT_TIME := .64
 enum Phase { INIT, FILM, HOLD, OUT, DONE }
 enum SkipInput { NONE, MOUSE, KEY, GAMEPAD, TOUCH, ACTION, GAMEPAD_AXIS }
@@ -346,6 +351,7 @@ func _movie_node(file:String,loop:bool) -> VideoStreamPlayer:
 		var stream:=VideoStreamTheora.new()
 		stream.file=file
 		pl.stream=stream
+		pl.speed_scale=_film_speed
 	pl.position=Vector2(-12.,-12.)
 	pl.size=Vector2(1.,1.)
 	_root.add_child(pl)
@@ -451,7 +457,7 @@ func _build() -> void:
 	_stats.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	_root.add_child(_stats)
 	_stats.hide()
-	_stats.wait_seconds=HOLD_TIME
+	_stats.wait_seconds=_report_seconds
 	_exit=_rect(_root,"ReturnToRewards")
 	_exit.visible=false
 	_exit.color=Color.WHITE
@@ -482,6 +488,11 @@ func reserve_opening(director:Node,info:Dictionary)->void:
 func start(info:Dictionary,_amount:float) -> void:
 	if _phase==Phase.DONE or is_queued_for_deletion():
 		return
+	# Latch this solo presentation once. The combat clock, victory prediction,
+	# input guards and looping portrait use the original time base.
+	var percent:=int(_get_setting("kill_show_speed_pct",100))
+	_film_speed=float(percent)*.01 if percent in [125,150] else 1.0
+	_report_seconds=float(clampi(int(_get_setting("kill_show_report_seconds",DEFAULT_REPORT_SECONDS)),2,10))
 	_tier=clampi(int(_get_setting("fx_tier",1)),0,2)
 	if not bool(_get_setting("enable_kill_show",true)) or not FileAccess.file_exists(NIGHT+"event.ogv" if _stars else MOVIE):
 		_finish()
@@ -563,6 +574,7 @@ func _out() -> void:
 		_finish()
 		return
 	_exit_mat.set_shader_parameter("poster",ImageTexture.create_from_image(snap))
+	uncovering_room.emit()
 	_exit_mat.set_shader_parameter("progress",0.)
 	_exit_mat.set_shader_parameter("aspect",_vp.x/_vp.y)
 	_exit_mat.set_shader_parameter("mild",_tier==0)
@@ -636,7 +648,7 @@ func _process(_delta:float) -> void:
 			_t=maxf(0.,float(now-_hold_start_usec)/1000000.)
 			# Keep the final display interval inside the deadline, including the GPU readback.
 			var budget:=clampf(dt+.019,.032,.079)
-			if _t+budget>=HOLD_TIME:
+			if _t+budget>=_report_seconds:
 				_note("auto return after %.3fs"%_t)
 				_out()
 				return
@@ -668,6 +680,8 @@ func _finish() -> void:
 	_phase=Phase.DONE
 	_release_snapshots()
 	_restore_capture_state()
+	# Direct cancellation can bypass the wipe entirely.
+	uncovering_room.emit()
 	hide()
 	set_process(false)
 	for v in [_movie,_rest]:

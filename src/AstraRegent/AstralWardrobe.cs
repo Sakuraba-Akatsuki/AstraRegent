@@ -56,6 +56,7 @@ internal sealed class OutfitView
 {
     readonly NCharacterSelectScreen parent;
     readonly Control root, panel, decor;
+    readonly FinisherSpeedPicker speed;
     readonly Button reveal, enlarge;
     readonly Label title;
     readonly Label[] tags=new Label[3];
@@ -180,6 +181,7 @@ internal sealed class OutfitView
             style.SetCornerRadiusAll(12);style.SetBorderWidthAll(2);style.SetContentMarginAll(0);
             reveal.AddThemeStyleboxOverride(state,style);
         }
+        speed=new FinisherSpeedPicker(root,false);
         decor=Box(root,"InfoTrim",0,250,700,410);
         decor.Draw+=()=>DrawTrim(decor);
         root.MoveChild(illustration,root.GetChildCount()-1);
@@ -254,6 +256,7 @@ internal sealed class OutfitView
         if(disposed||!selected||!Live(root))return;
         var cfg=AstraSettings.Current;
         bool zh=Zh;
+        speed.Refresh();
         title.Text=zh?"外观搭配":"Appearance";
         string[] captions=zh?["模型","卡面","卡框"]:["Model","Art","Frame"];
         var choice=CardArtStyles.Lookup(cfg.CardArtStyle);
@@ -366,6 +369,11 @@ internal sealed class OutfitView
         if(compact)reveal.Text=expanded?(Zh?"收起外观":"Close panel"):(Zh?"外观搭配":"Appearance");
         illustration.Visible=panel.Visible;
         if(!panel.Visible&&zoomed){zoomed=false;large.Hide();enlarge.Text="";}
+        // Stay below the information / expanded preview. The same space is
+        // reserved for the outfit toggle when a party lobby is shown.
+        float lower=Math.Max(top+402,backdrop?.GetGlobalRect().End.Y??top+402)+14;
+        speed.Root.Position=new Vector2(-shift,lower-root.Position.Y);
+        speed.Root.Visible=!compact && lower+speed.Root.Size.Y<=vp.Y-158;
         decor.Visible=!compact&&!zoomed;
         decor.Position=new Vector2(.0f,top-root.Position.Y);
         decor.Size=new Vector2(700,backdrop?.Size.Y??402f);

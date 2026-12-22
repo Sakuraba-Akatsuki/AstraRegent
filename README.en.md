@@ -1,12 +1,18 @@
 # Astra · Regent skin for Slay the Spire 2
 
-[简体中文](README.md) · **[Download v0.4.0 for Windows](https://github.com/Sakuraba-Akatsuki/AstraRegent/releases/download/v0.4.0/AstraRegent-0.4.0.zip)** · [Steam Workshop](https://steamcommunity.com/sharedfiles/filedetails/?id=3854831271) · [Release notes](docs/CHANGELOG-0.4.0.txt) · [Build from source](docs/BUILD.md)
+[简体中文](README.md) · **[Download v0.4.1 for Windows](https://github.com/Sakuraba-Akatsuki/AstraRegent/releases/download/v0.4.1/AstraRegent-0.4.1.zip)** · [Steam Workshop](https://steamcommunity.com/sharedfiles/filedetails/?id=3854831271) · [Release notes](docs/CHANGELOG-0.4.1.txt) · [Build from source](docs/BUILD.md)
 
 > “This anomaly is missing from my star chart.”
 
 ![Astra on the character selection screen](docs/previews/01-Astra.jpg)
 
 Astra is a cosmetic overhaul of the Regent by **樱庭晓 (Sakuraba-Akatsuki)**. No other mods are required. Gameplay and card values stay the same.
+
+## 0.4.1 · Finisher speed and model fix
+
+Choose **1×, 1.25× or 1.5×** [below the character description](docs/previews/11-Speed-Select.png). During a solo run, click [Finisher to the left of the map](docs/previews/12-Speed-Battle.png). Pick a speed, click elsewhere or press Esc to close the controls. Your choice saves automatically and applies to the next finisher.
+
+For the full animation with a shorter wait, keep **1×** and change the results timer from 10 to **3 seconds** in Game Settings. You can choose any duration from 2 to 10 seconds. This update also fixes a brief switch to the Classic model when finishing or skipping a cutscene with Moon Throne HD. [Release notes](docs/CHANGELOG-0.4.1.txt)
 
 ## 0.4.0 · Moon Throne HD
 
@@ -24,7 +30,7 @@ Moon Throne HD gives Astra a side-facing seat on a crescent throne. Play Big Ban
 
 ## Install
 
-Subscribe on Steam Workshop or download `AstraRegent-0.4.0.zip` above (382.4 MB). The GitHub *Code → Download ZIP* archive contains source files only.
+Subscribe on Steam Workshop or download `AstraRegent-0.4.1.zip` above (382.4 MB). The GitHub *Code → Download ZIP* archive contains source files only.
 
 1. Quit the game. Move any old Astra folders outside the game’s `mods` directory for safekeeping.
 2. Extract the download and copy the four folders inside `mods` to `Slay the Spire 2/mods/`. Check that you have `mods/AstraRegent/AstraRegent.json`.
@@ -48,7 +54,7 @@ Clear a room with a qualifying attack to trigger a finisher. Eighteen celestial 
 
 ![Animated battle report on the throne](docs/previews/04-Finisher.jpg)
 
-The report shows the card, total damage, overkill and turn count. It closes after about ten seconds. Press Space or Esc to skip. The finishers contain brief high-contrast flashes. You can turn them off or change the threshold in settings.
+The report shows the card, total damage, overkill and turn count. It closes after about ten seconds by default. Press Space or Esc to skip. The finishers contain brief high-contrast flashes. You can turn them off or change the threshold in settings.
 
 ## Combat
 

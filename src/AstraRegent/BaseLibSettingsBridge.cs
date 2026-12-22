@@ -94,6 +94,20 @@ public static class AstraBaseLibConfig
         set { Values.KillShowMinDamage = Math.Clamp(value, 0, 300); ValueChanged(); }
     }
 
+    [ConfigSlider(100, 150, 25)]
+    public static int KillShowSpeedPct
+    {
+        get => Values.KillShowSpeedPct;
+        set { Values.KillShowSpeedPct = value; ValueChanged(); }
+    }
+
+    [ConfigSlider(2, 10, 1)]
+    public static int KillShowReportSeconds
+    {
+        get => Values.KillShowReportSeconds;
+        set { Values.KillShowReportSeconds = value; ValueChanged(); }
+    }
+
     public static bool EnableDeathShow
     {
         get => Values.EnableDeathShow;

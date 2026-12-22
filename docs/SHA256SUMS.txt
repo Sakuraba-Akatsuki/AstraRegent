@@ -1,1 +1,1 @@
-449dff7751b807a17d81b8bac89aa8fe7e3e89f086a58f585d6c2aba61fdf2bf  AstraRegent-0.4.0.zip
+f3a18428e6e6e9f7a5a82ba3fa00cf9e8c86d85768c947208eb11bbbb4bd9879  AstraRegent-0.4.1.zip

@@ -13,6 +13,8 @@
   "ASTRA_REGENT-ENABLE_CUTIN.title": "Expression cut-ins",
   "ASTRA_REGENT-ENABLE_KILL_SHOW.title": "Solo finisher",
   "ASTRA_REGENT-KILL_SHOW_MIN_DAMAGE.title": "Minimum finisher damage",
+  "ASTRA_REGENT-KILL_SHOW_SPEED_PCT.title": "Finisher speed (%)",
+  "ASTRA_REGENT-KILL_SHOW_REPORT_SECONDS.title": "Finisher report duration (s)",
   "ASTRA_REGENT-ENABLE_DEATH_SHOW.title": "Defeat effects",
   "ASTRA_REGENT-U_I_AND_AUDIO.title": "Interface and sound",
   "ASTRA_REGENT-ENABLE_ENERGY_ORB.title": "Energy orb",

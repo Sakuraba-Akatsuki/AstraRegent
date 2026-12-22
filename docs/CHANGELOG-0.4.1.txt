@@ -1,0 +1,27 @@
+Astra 星穹龙姬 0.4.1｜斩杀调速与回场修复
+
+喜欢看完整的「君王之剑」和「星海成局」，又想快一点回到奖励界面？保留 1×，把战报调到 3 秒就好。想让整段更快，可以试试 1.5× 搭配 3 秒战报。
+
+【斩杀速度】
+• 选中 Astra 后，在角色介绍下方选择 1×、1.25× 或 1.5×。
+• 单人局内，点击地图左侧的「斩杀」即可展开。选完自动收起，点别处或按 Esc 也能收起。
+• 在游戏设置的「星穹龙姬 · 战斗模型」下方，还能单独调整战报停留时间，范围为 2～10 秒。
+• 三处共用同一档速度，自动保存，下次斩杀生效。默认仍是 1× 和 10 秒战报。
+
+【回场修复】
+修复斩杀结束或手动跳过时，月辉王座 HD 短暂闪回工坊经典模型的问题。
+
+本次只调整演出。斩杀触发条件、伤害和普通战斗速度保持不变。联机与极速模式下仍不播放斩杀。演出含短暂强光，可按空格或 Esc 跳过。
+
+工坊订阅玩家等更新完成后重启游戏即可。手动安装请同时更新四个模块，同名模块只启用一个来源。
+
+Astra 0.4.1 | Finisher speed and model fix
+
+• Choose 1×, 1.25× or 1.5× below Astra's description at character select. During a solo run, click Finisher to the left of the map button. Pick a speed, click elsewhere or press Esc to close the controls.
+• In Game Settings, look below Astra's battle model to set the speed and a separate 2–10 second results timer. All three menus share one speed setting. Changes save automatically and apply to the next finisher. Defaults remain 1× and 10 seconds.
+• For the full animation with a shorter wait, try 1× and a 3-second timer.
+• Fixed a brief switch from Moon Throne HD to the Classic model when a finisher ended or was skipped.
+
+Damage, activation conditions and combat speed are unchanged. Finishers remain disabled in multiplayer and Instant mode. The animations contain brief flashes. Press Space or Esc to skip.
+
+Steam subscribers can restart after the update finishes. For manual installs, update all four modules together. Enable only one copy of each module.

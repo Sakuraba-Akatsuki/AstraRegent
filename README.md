@@ -1,12 +1,18 @@
 # Astra 星穹龙姬
 
-[English](README.en.md) · **[下载 0.4.0 四合一手装包](https://github.com/Sakuraba-Akatsuki/AstraRegent/releases/download/v0.4.0/AstraRegent-0.4.0.zip)** · [Steam 创意工坊](https://steamcommunity.com/sharedfiles/filedetails/?id=3854831271) · [更新公告](docs/CHANGELOG-0.4.0.txt) · [开发与构建](docs/BUILD.md)
+[English](README.en.md) · **[下载 0.4.1 四合一手装包](https://github.com/Sakuraba-Akatsuki/AstraRegent/releases/download/v0.4.1/AstraRegent-0.4.1.zip)** · [Steam 创意工坊](https://steamcommunity.com/sharedfiles/filedetails/?id=3854831271) · [更新公告](docs/CHANGELOG-0.4.1.txt) · [开发与构建](docs/BUILD.md)
 
 > “这份异常样本，尚未收录进我的星图。”
 
 ![星穹龙姬在储君选角界面展开星图](docs/previews/01-Astra.jpg)
 
 《杀戮尖塔 2》储君外观模组，作者 **樱庭晓**。无需前置模组，玩法与数值保持原样。在模组列表启用 `AstraRegent`，重启游戏，选择储君就能见到她。
+
+## 0.4.1 · 斩杀调速与回场修复
+
+在[选人页的角色介绍下方](docs/previews/11-Speed-Select.png)选 **1×、1.25× 或 1.5×**。单人局内点[地图左侧的「斩杀」](docs/previews/12-Speed-Battle.png)也能调速。选完自动收起，点别处或按 Esc 也能收起。设置自动保存，下次斩杀生效。
+
+想看完整动作，又想早些回到奖励界面，可以保留 **1×**，在游戏设置里将战报从 10 秒调到 **3 秒**，可选范围为 2～10 秒。此次还修复了斩杀结束或手动跳过时月辉王座 HD 短暂闪回经典模型的问题。[完整更新公告](docs/CHANGELOG-0.4.1.txt)
 
 ## 0.4.0 · 月辉王座
 
@@ -24,7 +30,7 @@
 
 ## 安装与升级
 
-**工坊订阅和手动安装任选一种。** 已订阅工坊的玩家无需再下载 ZIP。手动安装请下载上方的 `AstraRegent-0.4.0.zip`（382.4 MB）。GitHub 的 *Code → Download ZIP* 只提供源码。
+**工坊订阅和手动安装任选一种。** 已订阅工坊的玩家无需再下载 ZIP。手动安装请下载上方的 `AstraRegent-0.4.1.zip`（382.4 MB）。GitHub 的 *Code → Download ZIP* 只提供源码。
 
 1. 完全退出游戏。升级时先把同名旧模块移出游戏的 `mods` 目录备份。
 2. 解压手装包，将其中 `mods` 下的四个文件夹复制到 `Slay the Spire 2/mods/`，避免多套一层 `mods`。
@@ -48,7 +54,7 @@
 
 ![王座前的动态战报](docs/previews/04-Finisher.jpg)
 
-战报显示牌名、总伤害、溢出伤害和回合数，约 10 秒后返回奖励。按空格或 Esc 可以跳过。演出中有短暂的高对比闪光，可在设置中关闭斩杀或调整默认 80 点的伤害门槛。
+战报显示牌名、总伤害、溢出伤害和回合数，默认约 10 秒后返回奖励。按空格或 Esc 可以跳过。演出中有短暂的高对比闪光，可在设置中关闭斩杀或调整默认 80 点的伤害门槛。
 
 ## 95 张牌的战斗演出
 

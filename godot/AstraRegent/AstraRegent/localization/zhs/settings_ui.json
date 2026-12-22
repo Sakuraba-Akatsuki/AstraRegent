@@ -13,6 +13,8 @@
   "ASTRA_REGENT-ENABLE_CUTIN.title": "角色表情特写",
   "ASTRA_REGENT-ENABLE_KILL_SHOW.title": "单人斩杀演出",
   "ASTRA_REGENT-KILL_SHOW_MIN_DAMAGE.title": "斩杀最低总伤害",
+  "ASTRA_REGENT-KILL_SHOW_SPEED_PCT.title": "斩杀播放速度（%）",
+  "ASTRA_REGENT-KILL_SHOW_REPORT_SECONDS.title": "斩杀战报停留（秒）",
   "ASTRA_REGENT-ENABLE_DEATH_SHOW.title": "战败演出",
   "ASTRA_REGENT-U_I_AND_AUDIO.title": "界面与声音",
   "ASTRA_REGENT-ENABLE_ENERGY_ORB.title": "能量球外观",
