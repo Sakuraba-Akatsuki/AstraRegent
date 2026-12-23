@@ -11,6 +11,7 @@ render_mode unshaded;
 // k=0 body/garments, 1 wings and tail, 2 throne and the front armrest.
 uniform float farewell = -1.0;
 uniform float quality = 1.0;
+uniform float hearth = 0.0;
 float scatter(vec2 v){
     vec3 a=fract(vec3(v.xyx)*vec3(.1031,.1030,.0973));
     a+=dot(a,a.yzx+33.33);
@@ -120,6 +121,13 @@ void fragment(){
         float aa=clamp(ink.a+.118*(ink.a-surround.a*.25),0.,1.);
         COLOR=vec4(clamp(rgb,vec3(.0),vec3(1.)),aa)*tint;
     }
+    if (hearth>0.0) {
+        // The rest site's blue flame is low and on the actor's forward side.
+        float facing=smoothstep(-190.,260.,ash_local.x+.31*(ash_local.y+460.));
+        float light=hearth*facing;
+        COLOR.rgb*=vec3(.69,.69,.84)+light*vec3(.17,.39,.26);
+        COLOR.rgb+=vec3(.012,.072,.065)*light;
+    }
     if (farewell>=0.0 && COLOR.a>0.001) { COLOR=depart(COLOR,UV,TEXTURE_PIXEL_SIZE,ash_local); }
 }
 """
@@ -134,6 +142,8 @@ var source: Node2D
 var tracing := false
 var hidden_source := false
 var old_alpha := 1.
+var idle_scene := ""
+var model_fit := Transform2D(0.,Vector2.ONE*1.235,0.,Vector2(0.,-22.))
 var clock := 0.
 var action := ""
 var age := 0.
@@ -142,8 +152,6 @@ var phase := ""
 var dry := false
 var index := 0
 var stop := -1.
-var pause := 0.
-var delegate := false
 var party := false
 var card_key := 0
 var meshes := {}
@@ -243,8 +251,16 @@ func _restore_guard()->void:
 			item.z_index=0
 	_guard_refs.clear()
 
-func bind(sprite: Node2D, report: bool, coop: bool) -> void:
-	_bind_guard_host()
+func bind(sprite: Node2D, report: bool, coop: bool, place: String="") -> void:
+	idle_scene=place
+	match place:
+		"merchant":
+			model_fit=Transform2D(0.,Vector2.ONE*.84,0.,Vector2.ZERO)
+		"rest_site":
+			# Align the seated hip with the log rather than the throne's feet.
+			model_fit=Transform2D(0.,Vector2.ONE*1.02,0.,Vector2(-12.,267.))
+		_:
+			_bind_guard_host()
 	source=sprite
 	tracing=report
 	party=coop
@@ -266,6 +282,7 @@ func bind(sprite: Node2D, report: bool, coop: bool) -> void:
 	halo.height=96
 	halo.gradient=ramp
 	for name_id in PARTS:
+		if place!="" and GUIDE.has(name_id) and name_id!="seat":continue
 		if name_id=="strikeSleeve":
 			_mesh(name_id,15,10)
 			continue
@@ -286,33 +303,27 @@ func _restore() -> void:
 func _exit_tree() -> void:
 	_restore()
 
-func cancel(wait: float=.0) -> void:
+func cancel() -> void:
 	if ash_t>=.0:moonfall_end()
 	recoil_left=.0
+	_recoil_from=Vector4.ZERO
 	_restore()
 	ready_pose=""
 	attention=.0
-	live_key=""
+	live_score=[]
 	intent=.0
 	ready_at_play=.0
 	arc_start=Vector2.ZERO
 	action=""
 	card_key=0
-	pause=wait
-	delegate=wait>.0
 	stop=-1.
 	previous=""
 
-func begin(id: String, strength: int, key: int, instant: bool) -> void:
+func begin(id: String, strength: int, key: int, instant: bool, is_attack: bool) -> void:
 	if instant:return
-	if id not in CHANNELS and id not in ["devastate","big_bang"] and not SCORE.has(id):
-		cancel(.46)
-		return
-	pause=0.
-	delegate=false
 	grip_stamp=-1.
 	press_stamp=-1.
-	_play_started(id)
+	_play_started(id,is_attack)
 	ready_at_play=intent if id=="devastate" else .0
 	if tracing and id=="devastate":print("MOON lead ",ready_at_play)
 	intent=.0
@@ -338,18 +349,16 @@ func finish(id: String,key: int) -> void:
 	if id==action and id in CHANNELS and stop<.0 and (key==card_key or key==0 or card_key==0):
 		stop=maxf(.63,age+.245)
 
-func tick(delta: float, allowed: bool, locked: bool, vfx: bool) -> void:
+func tick(delta: float, vfx: bool) -> void:
 	clock+=delta
 	recoil_left=maxf(.0,recoil_left-delta)
 	age+=delta
-	pause=maxf(0.,pause-delta)
-	if not allowed or not is_instance_valid(source) or not source.is_inside_tree():
+	if not is_instance_valid(source) or not source.is_inside_tree():
 		if hidden_source or action!="":cancel()
 		return
-	if pause>0. or (delegate and locked) or not source.is_visible_in_tree():
+	if not source.is_visible_in_tree():
 		_restore()
 		return
-	delegate=false
 	if not hidden_source:
 		if source.modulate.a<.035:return
 		old_alpha=source.modulate.a
@@ -360,14 +369,15 @@ func tick(delta: float, allowed: bool, locked: bool, vfx: bool) -> void:
 	tint.a=old_alpha
 	modulate=tint
 	source.modulate.a=.0
-	transform=get_parent().get_global_transform_with_canvas().affine_inverse()*source.get_global_transform_with_canvas()*Transform2D(0.,Vector2.ONE*1.235,0.,Vector2(0.,-22.))
+	transform=get_parent().get_global_transform_with_canvas().affine_inverse()*source.get_global_transform_with_canvas()*model_fit
 	show_vfx=vfx
 	show()
 	var end := (stop if stop>=0. else 32.) if action in CHANNELS else (1.05 if action=="devastate" else 1.97)
-	if SCORE.has(action):end=_gesture_end()
+	if not live_score.is_empty():end=_gesture_end()
 	if action!="" and age>=end:
 		if tracing:print("MOON return ",action," pulses=",index)
 		action=""
+		live_score=[]
 		previous=""
 	_animate()
 	# AstraMoonlight is the first child of AstraFxLayer. At the idle
@@ -451,15 +461,82 @@ func _animate() -> void:
 	if pose=="seat":
 		_gesture()
 		belly+=Vector2(fit_x,float(mount[4])+451.)
+		if idle_scene!="":_room_idle()
 		_take_hit()
 		if ash_t>=.0:_farewell_pose()
 		_seated_joints()
 		_pose_trace()
 		if tracing and CONTACT.has(action):_audit_contact()
+	elif recoil_left>.0:
+		_take_hit()
 	if tracing and action in ["devastate","big_bang"]:
 		print("MOON body ",action," ",pose," ",snappedf(age,.001)," ",snappedf(belly.x,.01)," ",snappedf(belly.y,.01)," ",size_k," ",snappedf(lean,.001)," ",snappedf(reach,.001))
 
 # A quick acceleration, then constant travel and a short brake. No overshoot.
+const CAMP_PERIOD := 8.4
+
+func _room_idle() -> void:
+	if idle_scene=="merchant":
+		# A short glance at the merchant's wares, then back to the vendor.
+		var look:=fmod(clock,6.8)
+		neck+=.13*_window(look,.74,1.68,2.71,3.76)
+		lean+=.056*_window(look,.94,1.98,2.91,4.13)
+		eyelid=_window(look,3.10,3.21,3.25,3.43)
+		wing_angle+=.075*sin(1.49*clock)
+		return
+	# Sit on the log. The spine leans first, followed by the shoulder,
+	# elbow, wrist and cloth. Keep the original open eyes throughout.
+	var t:=fmod(clock,CAMP_PERIOD)
+	var warm:=_window(t,.44,2.16,4.62,6.63)
+	var reach_out:=_window(t,.85,2.48,4.37,6.19)
+	var settle:=_window(t,1.55,3.12,5.03,7.26)
+	var breath:=sin(clock*1.78)
+	lean+=.054+.13*warm+.012*breath
+	neck+=.067+.127*settle-.051*reach_out
+	shoulder_shift=-.41*warm
+	elbow_shift=-.45*reach_out
+	hand_shift=.17*reach_out-.13*_window(t,1.39,2.76,4.22,5.69)
+	hem_shift=-.19*_window(t,1.09,2.92,4.58,6.57)
+	cloth_drag=.018*sin(clock*1.78-.89)+.024*(warm-settle)
+	channel_u=1.
+	reach=1.29-1.10*reach_out
+	wrist=-1.03+.52*reach_out+.035*breath
+	wing_angle+=.09+.05*breath-.35*settle
+	feathers=.09+.42*settle
+	length_k+=.057-.067*settle
+	var light:=.89+.087*sin(clock*5.1)+.052*sin(clock*8.63+.35)+.028*sin(clock*13.8)
+	_set_local_basis()
+	material.set_shader_parameter("hearth",light)
+
+func _camp_ember() -> void:
+	# Follow the lifted palm, then release the light before the hand lowers.
+	var t:=fmod(clock,CAMP_PERIOD)
+	var glow:=_window(t,1.24,2.65,4.51,5.69)
+	if glow<=.001:return
+	var cup:=resting*Vector2(49.,-13.)
+	var rise:=smoothstep(4.12,5.84,t)
+	var incoming:=1.-smoothstep(1.25,2.63,t)
+	var p:=cup+Vector2(92.*incoming+54.*rise,-25.+37.*incoming-122.*rise+5.*sin(t*4.2))
+	var pulse:=glow*(.94+.06*sin(t*10.3))
+	var teal:=Color("55ffef")
+	_glow(cup,Vector2(91.,68.),teal,.32*pulse)
+	_glow(p,Vector2.ONE*57.,teal,.56*pulse)
+	_glow(p,Vector2.ONE*22.,Color("bdfff9"),.9*pulse)
+	# One four-point spark. Its two smaller cinders rise at different rates.
+	for i in 3:
+		var phase:=fmod(t*.83+.5*i,1.)
+		var at:=p
+		var r:=15.*pulse
+		if i>0:
+			at+=Vector2(16.*sin(phase*3.+i*3.),-64.*phase)
+			r*=.32*sin(phase*PI)
+		if r<.75:continue
+		var shape:=PackedVector2Array()
+		for j in 8:
+			var v:=Vector2.RIGHT.rotated(j*PI*.25+.14*sin(t*3.3))
+			shape.append(at+v*Vector2(.71,1.24)*r*(1. if j%2==0 else .31))
+		draw_colored_polygon(shape,Color(.91,1.,.99,pulse))
+
 func _drive(u: float) -> float:
 	var x:=clampf(u,.0,1.)
 	if x<.15:return x*x/.255
@@ -780,6 +857,10 @@ func _tail() -> void:
 		var beat:=clock*1.985-4.1*t
 		q+=Vector2(.63*sin(beat)-.20,.50*cos(beat+.6))*float(row[4])
 		var base:=seat_xf*q+(hip-first)*(1.-smoothstep(.0,.136,t))
+		if idle_scene=="rest_site":
+			# Drape over the log and let the tip curl up with a delayed sway.
+			var tip:=Vector2(-72.+18.*sin(clock*1.42-1.9),159.+13.*cos(clock*1.64-2.3))
+			base=hip+Vector2.ZERO.bezier_interpolate(Vector2(-207.,-7.),Vector2(-267.,224.),tip,t)
 		# On standing the tail follows through in front of the receding
 		# chair. Keep the full tail attached during the change of cel.
 		var fly:=Vector2(-291.*sin(t*2.53),389.*t+43.*t*t)
@@ -899,7 +980,7 @@ func _actor() -> void:
 	if pose=="seat":_seat_back(rim)
 	_submit(pose,result,rim)
 	if pose=="seat":
-		_part(mount[1],_chair_xf())
+		if idle_scene!="rest_site":_part(mount[1],_chair_xf())
 		_seat_front(rim)
 
 func _crystal(center: Vector2,energy: float) -> void:
@@ -927,13 +1008,16 @@ func _draw() -> void:
 	if not hidden_source or (ash_t>=3.0 and ash_tier>=0):return
 	# A soft shadow remains on the floor. The single luminous ring is
 	# supplied by the director, using the current boot contact above.
-	var floor_center:=Vector2(support_x,-17.)
-	_glow(floor_center,Vector2(243.,33.),Color("180f34"),.72-.38*lift)
-	_part(mount[0],_chair_xf(),Color(1.-.23*step,1.-.24*step,1.,1.-.47*step-.21*lift))
+	if idle_scene=="rest_site":
+		_glow(belly+Vector2(7.,67.),Vector2(186.,46.),Color("110e28"),.88)
+	else:
+		_glow(Vector2(support_x,-17.),Vector2(243.,33.),Color("180f34"),.72-.38*lift)
+		_part(mount[0],_chair_xf(),Color(1.-.23*step,1.-.24*step,1.,1.-.47*step-.21*lift))
 	_tail()
 	_wing(1.)
 	_wing(-1.)
 	_actor()
+	if idle_scene=="rest_site":_camp_ember()
 	if ash_sampling:_release_grains()
 
 const SCORE := {"collision_course":["arc",0.11,0.246,0.48,0.84,0.96,-0.035],"comet":["arc",0.096,0.23,0.44,0.81,1,0.09],"strike_regent":["arc",0.055,0.149,0.227,0.447,0.64,-0.13],"kingly_kick":["arc",0.083,0.216,0.44,0.76,0.96,-0.5],"solar_strike":["arc",0.104,0.239,0.42,0.83,0.94,0.1],"shining_strike":["arc",0.092,0.204,0.43,0.69,0.82,-0.16],"sovereign_blade":["arc",0.15,0.311,0.58,1.04,1,0.24],"photon_cut":["arc",0.09,0.191,0.36,0.64,0.91,-0.1],"make_it_so":["arc",0.175,0.33,0.56,0.95,0.85,-0.4],"patter":["arc",0.099,0.209,0.455,0.83,0.57,-0.23],"meteor_shower":["fall",0.159,0.306,0.57,0.96,0.81,0.18],"falling_star":["fall",0.11,0.249,0.421,0.754,0.91,0.1],"minion_dive_bomb":["fall",0.153,0.27,0.47,0.86,0.77,0.02],"knockout_blow":["fall",0.126,0.213,0.425,0.78,0.89,0.3],"celestial_might":["fall",0.12,0.226,0.447,0.841,0.98,0.095],"heirloom_hammer":["fall",0.133,0.27,0.48,0.83,0.95,0.16],"beat_into_shape":["fall",0.098,0.198,0.42,0.75,0.825,0.28],"refine_blade":["fall",0.17,0.44,0.69,0.98,0.72,0.24],"crash_landing":["fall",0.174,0.383,0.67,0.97,0.942,0.36],"crush_under":["fall",0.33,0.667,0.923,1.391,1,0.25],"hegemony":["fall",0.113,0.229,0.49,0.773,0.83,0.255],"hammer_time":["fall",0.28,0.45,0.71,1.045,0.86,0.16],"plot":["fall",0.18,0.37,0.51,0.86,0.62,0.06],"gamma_blast":["press",0.113,0.234,0.55,0.925,1,-0.155],"minion_strike":["press",0.071,0.183,0.338,0.661,0.7,-0.025],"kingly_punch":["press",0.102,0.19,0.384,0.711,0.86,0.02],"crescent_spear":["press",0.141,0.251,0.492,0.832,0.978,-0.31],"constellation":["gift",0.19,0.39,0.76,1.14,0.85,-0.14],"largesse":["gift",0.242,0.493,0.77,1.159,0.9,0.13],"supermassive":["gather",0.12,0.323,0.517,0.9,0.925,-0.046],"dying_star":["gather",0.112,0.239,0.509,0.954,1,0.064],"wrought_in_war":["gather",0.12,0.35,0.59,0.863,0.73,0.03],"summon_forth":["gather",0.22,0.489,0.719,1.085,0.865,0.02],"the_smith":["gather",0.235,0.431,0.721,1.21,0.84,0.15],"convergence":["gather",0.194,0.55,0.747,1.075,0.9,0.09],"gather_light":["gather",0.186,0.581,0.83,1.27,0.74,-0.12],"know_thy_place":["gather",0.148,0.369,0.71,1.105,0.93,-0.17],"tyranny":["gather",0.185,0.445,0.678,1.114,0.68,0.035],"the_sealed_throne":["throne",0.218,0.622,0.97,1.556,1,0],"black_hole":["well",0.336,1.29,1.458,1.89,1,0],"venerate":["lift",0.146,0.389,0.676,0.993,0.75,0.065],"radiate":["lift",0.18,0.356,0.737,1.21,0.998,-0.342],"spoils_of_battle":["lift",0.205,0.523,0.81,1.133,0.86,0.11],"furnace":["lift",0.167,0.344,0.583,0.88,0.762,-0.18],"child_of_the_stars":["lift",0.301,0.764,1.24,1.78,0.85,0.1],"terraforming":["lift",0.283,0.814,1.073,1.47,0.93,-0.06],"manifest_authority":["lift",0.211,0.565,0.94,1.297,0.77,-0.03],"royalties":["lift",0.226,0.49,0.804,1.24,0.81,0.22],"hidden_cache":["lift",0.124,0.416,0.69,1.074,0.803,0.025],"genesis":["lift",0.356,0.816,1.352,1.814,0.99,-0.132],"pillar_of_creation":["lift",0.368,0.758,1.155,1.586,0.904,-0.23],"bundle_of_joy":["lift",0.176,0.413,0.7,1.12,0.834,-0.086],"glow":["sun",0.18,0.923,1.322,1.877,1,0],"defend_regent":["guard",0.043,0.157,0.317,0.546,0.84,0.07],"minion_sacrifice":["guard",0.129,0.285,0.595,0.937,0.94,0.185],"bulwark":["guard",0.16,0.354,0.653,1.012,0.94,0.05],"cloak_of_stars":["guard",0.136,0.41,0.73,1.078,0.86,-0.025],"particle_wall":["guard",0.145,0.316,0.575,0.99,0.92,0.24],"neutron_aegis":["guard",0.104,0.297,0.708,1.069,0.86,0.086],"glitterstream":["guard",0.168,0.416,0.834,1.211,0.834,0.173],"i_am_invincible":["guard",0.215,0.538,0.874,1.303,1,-0.126],"parry":["parry",0.252,0.455,0.709,1.147,1,0],"seven_stars":["guide",0.117,0.282,0.656,1.09,0.885,-0.127],"begone":["guide",0.116,0.276,0.461,0.84,0.79,0.34],"charge":["guide",0.16,0.37,0.57,0.856,0.814,0.285],"guards":["guide",0.184,0.428,0.719,0.964,0.748,0.105],"astral_pulse":["guide",0.115,0.284,0.619,0.883,0.92,0.062],"seeking_edge":["guide",0.239,0.507,0.865,1.314,0.89,-0.135],"sword_sage":["guide",0.244,0.546,0.983,1.435,0.945,-0.23],"reflect":["guide",0.194,0.503,0.811,1.195,0.745,0.115],"bombardment":["guide",0.237,0.46,0.694,1.07,0.926,-0.24],"guiding_star":["guide",0.127,0.236,0.542,0.83,0.832,-0.12],"alignment":["guide",0.212,0.518,0.78,1.17,0.8,0.05],"glimmer":["guide",0.157,0.347,0.576,0.891,0.6,0.3],"spectrum_shift":["guide",0.218,0.54,0.844,1.164,0.82,0.01],"conqueror":["guide",0.173,0.421,0.743,1.19,0.941,-0.235],"royal_gamble":["guide",0.125,0.266,0.623,1.02,0.751,-0.024],"quasar":["guide",0.114,0.246,0.45,0.798,0.91,-0.08],"resonance":["guide",0.15,0.276,0.56,0.928,0.694,0.084],"foregone_conclusion":["guide",0.183,0.453,0.793,1.16,0.77,0.152],"decisions_decisions":["guide",0.164,0.391,0.681,0.991,0.681,0.212],"orbit":["guide",0.245,0.634,0.892,1.406,0.917,0.041],"arsenal":["guide",0.248,0.573,0.884,1.249,0.954,-0.078],"tutor":["guide",0.189,0.523,0.781,1.132,0.77,0.125],"cosmic_indifference":["look",0.132,0.355,0.843,1.297,0.66,0.6],"pale_blue_dot":["look",0.24,0.784,1.267,1.691,0.73,-1],"monarchs_gaze":["look",0.072,0.304,1.155,1.766,1,1],"monologue":["look",0.2,0.53,1.071,1.637,0.756,-0.61],"prophesize":["look",0.214,0.632,0.987,1.322,0.795,0.875],"void_form":["look",0.162,0.576,1.03,1.551,0.99,-0.431]}
@@ -942,7 +1026,11 @@ const SCORE := {"collision_course":["arc",0.11,0.246,0.48,0.84,0.96,-0.035],"com
 # cannot steal a channel from the card whose animation is in progress.
 const REPEATED := ["radiate","seven_stars"]
 var ready_pose:=""
-var live_key:=""
+# Keep the real card ID for hits and completion. Cards without choreography
+# use the seated rig for the director's normal .80 s cast or .74 s attack.
+const DEFAULT_CAST := ["lift", .14, .32, .49, .80, .76, .04]
+const DEFAULT_ATTACK := ["arc", .09, .21, .37, .74, .82, -.08]
+var live_score: Array = []
 var attention:=.0
 var carry:=.0
 var shoulder_shift:=.0
@@ -972,12 +1060,15 @@ func observe_aim(id:String,dt:float) -> void:
 		attention=move_toward(attention,.0,dt*5.5)
 		if attention<.001:ready_pose=""
 
-func _play_started(id:String)->void:
+func _play_started(id:String,is_attack:bool)->void:
 	carry=attention if id==ready_pose else .0
 	attention=.0
 	ready_pose=""
-	live_key=id if SCORE.has(id) else ""
-	if tracing and live_key!="":print("SEAT begin ",id," ",SCORE[id][0]," prep=",carry)
+	if id in CHANNELS or id in ["devastate","big_bang"]:
+		live_score=[] # These animate the whole body in _animate().
+	else:
+		live_score=SCORE.get(id,DEFAULT_ATTACK if is_attack else DEFAULT_CAST)
+	if tracing and not live_score.is_empty():print("SEAT begin ",id," ",live_score[0]," prep=",carry)
 
 func _finish_gesture(id:String,key:int)->void:
 	if id!=action or id not in REPEATED or (key!=0 and card_key!=0 and key!=card_key):return
@@ -988,7 +1079,7 @@ func _finish_gesture(id:String,key:int)->void:
 func _gesture_end()->float:
 	if CONTACT.has(action) and action not in REPEATED:return float(CONTACT[action])
 	if action in REPEATED:return stop if stop>=.0 else 12.
-	return float(SCORE[action][4])
+	return float(live_score[4])
 
 func _gesture()->void:
 	shoulder_shift=.0
@@ -1013,8 +1104,8 @@ func _gesture()->void:
 				elbow_shift=-.19*intent_w
 				hem_shift=-.04*intent_w
 		return
-	if action!=live_key or not SCORE.has(action):return
-	var spec:Array=SCORE[action]
+	if live_score.is_empty():return
+	var spec:Array=live_score
 	var path:=String(spec[0])
 	var a:=float(spec[1])
 	var b:=float(spec[2])
@@ -1262,7 +1353,7 @@ func _claw_reach(up:float,beat:float)->void:
 	hand_shift+=.236*(up-beat)
 
 func _pose_trace()->void:
-	if not tracing or not SCORE.has(action):return
+	if not tracing or live_score.is_empty():return
 	var end_point:=fingers*Vector2(98.,14.)
 	var grip:=resting*Vector2(47.,10.)
 	var row:=PackedStringArray([action,pose])
@@ -1711,22 +1802,59 @@ const TAIL_RATIO:=0.78405
 const TAIL_GUIDE:=[[-69.71552,-539.66281,15,0.53,0],[-74.32666,-540.53387,14.5,0.53,0],[-78.87364,-542.63579,13.4375,0.51433,0],[-83.2769,-545.82383,12.6875,0.44494,0],[-87.49614,-549.8973,11.7813,0.40821,0],[-91.52495,-554.65524,10.75,0.39421,0],[-95.38027,-559.92493,10.375,0.39609,0],[-99.0893,-565.57188,11.625,0.41122,0],[-102.68284,-571.49217,14.25,0.44805,0],[-106.19143,-577.6057,17.0313,0.46035,0],[-109.6451,-583.8491,19.5938,0.46275,0],[-113.07157,-590.17078,21.9375,0.48173,0],[-116.49829,-596.52454,23.5625,0.48528,0],[-119.9517,-602.86854,24.625,0.46869,0],[-123.45901,-609.15942,25.8438,0.45916,0],[-127.04768,-615.35149,27.4688,0.44669,0],[-130.74721,-621.39188,29.625,0.43215,0],[-134.58739,-627.21721,32.9688,0.42301,0],[-138.60055,-632.74791,38.0313,0.41587,0],[-142.81671,-637.88311,43.6875,0.43858,0],[-147.26128,-642.49656,48.125,0.42758,0],[-151.94711,-646.4358,51.375,0.41142,0],[-156.86391,-649.52709,54.5625,0.39801,0],[-161.96729,-651.60848,58.0313,0.38912,0],[-167.17898,-652.56859,61.75,0.37927,0],[-172.40144,-652.37996,66.5938,0.3692,0],[-177.63161,-651.35723,73.8438,0.36224,0],[-183.0943,-650.12944,82.125,0.41994,0],[-188.79002,-648.71327,88.1563,0.43158,0],[-194.69952,-647.10462,91.5313,0.42563,0],[-200.80177,-645.30041,94.2188,0.4197,0],[-207.07468,-643.29755,97.2188,0.41808,0],[-213.49696,-641.094,100.5938,0.42035,0],[-220.04654,-638.68718,104.875,0.41679,0],[-226.70185,-636.07531,110.8438,0.4215,0],[-233.44109,-633.25709,117.125,0.48628,0],[-240.24346,-630.23048,120.9375,0.49999,0],[-247.08869,-626.99316,122.1563,0.49658,0],[-253.95651,-623.54308,122.6563,0.48943,0],[-260.82715,-619.87871,123.2188,0.47698,0],[-267.68136,-615.9967,123.8438,0.47367,0],[-274.49965,-611.89423,125.4688,0.46562,0],[-281.26301,-607.56899,129.4375,0.45491,0],[-287.95195,-603.0174,134.2813,0.48378,0],[-294.54669,-598.2361,136.5938,0.52039,0],[-301.02723,-593.22306,136.0313,0.52966,0],[-307.37226,-587.9739,134.6563,0.52829,0],[-313.561,-582.48709,133.4063,0.52897,0],[-319.57111,-576.76032,132.3125,0.52654,0],[-325.37949,-570.7923,131.4063,0.51964,0],[-330.9628,-564.58354,131.0313,0.5104,0],[-336.29665,-558.13483,131.6875,0.49892,0],[-341.35666,-551.44974,132.3438,0.49587,0],[-346.11742,-544.53368,131.125,0.52566,0],[-350.55584,-537.39459,128.2188,0.52743,0.00077],[-354.64727,-530.04222,125.0938,0.51651,0.01771],[-358.37145,-522.49071,122.6875,0.49342,0.05775],[-361.85412,-514.81625,121.3438,0.49114,0.12088],[-365.35039,-507.14232,119.7813,0.49299,0.20686],[-368.8423,-499.46427,116.125,0.52535,0.31593],[-372.30521,-491.77365,110.75,0.50019,0.4481],[-375.71294,-484.06173,105.3125,0.47639,0.60312],[-379.0388,-476.31978,101.0313,0.45248,0.78123],[-382.25405,-468.53882,98.6563,0.44917,0.98244],[-385.32711,-460.71013,97.0625,0.49316,1.20674],[-388.22489,-452.82471,94,0.52324,1.45389],[-390.90888,-444.87591,89.3438,0.51861,1.72388],[-393.33751,-436.8573,84.4688,0.50671,2.01723],[-395.46407,-428.76605,80.0625,0.49042,2.33342],[-397.23723,-420.60269,76.3438,0.48955,2.6727],[-398.60053,-412.37286,73.6875,0.48757,3.03483],[-399.49365,-404.08965,72.375,0.49381,3.42031],[-399.85706,-395.77564,71.5625,0.50107,3.82837],[-399.63147,-387.46317,69.8125,0.52698,4.25979],[-398.76812,-379.19561,67.0938,0.52845,4.71405],[-397.2321,-371.02558,64.4063,0.52315,5.19141],[-395.00699,-363.01082,62.6563,0.51871,5.69161],[-392.10203,-355.20753,62.5625,0.49507,6.21517],[-388.60883,-347.64369,63.4688,0.4945,6.76157],[-384.88466,-340.25489,63.6875,0.52401,7.3308],[-380.82505,-333.13479,63.0938,0.5183,7.92314],[-376.41358,-326.35192,62.8438,0.52289,8.53857],[-371.63357,-319.99919,63.6875,0.51536,9.17711],[-366.47116,-314.20466,65.9688,0.4983,9.83848],[-360.92378,-309.14953,69.125,0.49875,10.52295],[-355.01761,-305.09865,72,0.53,11.23052],[-348.8489,-302.4221,74.5938,0.51435,11.96093],[-342.654,-301.58287,78,0.47118,12.71444],[-336.8587,-302.96516,83.25,0.41126,13.49105],[-331.94858,-306.5664,90.1875,0.50354,14.2905],[-328.19335,-311.92899,97.4688,0.49288,15.11305],[-325.5653,-318.45778,104.7813,0.43034,15.95869],[-323.89301,-325.69286,113.2813,0.38465,16.82718],[-322.99116,-333.34395,123.7813,0.30889,17.71876],[-322.70756,-341.23861,136.625,0.24158,18.63344],[-322.92546,-349.27467,150,0.16647,19.57097],[-323.55526,-357.38952,170.5,0.05364,20.53159]]
 # A hurt notification used to reveal the underlying Spine actor for 610 ms.
 # Absorb the short recoil on this rig without interrupting an active channel.
+const RECOIL_TIME:=.84
 var recoil_left:=.0
+var _recoil_from:=Vector4.ZERO
+
 func receive_hit() -> void:
-	recoil_left=.36
+	if idle_scene!="" or ash_t>=.0:return
+	# A second strike starts from the current pose, without a frame at rest.
+	_recoil_from=_recoil_weights() if recoil_left>.0 else Vector4.ZERO
+	recoil_left=RECOIL_TIME
 	if tracing:print("MOON HD hurt ",action)
 
+func _recoil_weights() -> Vector4:
+	var t:=RECOIL_TIME-recoil_left
+	# Impact, forward recovery, raised forearm and wing spread. Keep the
+	# guarding silhouette readable after the enemy's weapon trail clears.
+	var pose_weights:=Vector4(
+		_window(t,.0,.095,.152,.346),
+		_window(t,.16,.368,.482,.82),
+		_window(t,.024,.174,.472,.763),
+		_window(t,.035,.181,.302,.684))
+	return pose_weights+_recoil_from*(1.-smoothstep(.0,.095,t))
+
 func _take_hit()->void:
-	if recoil_left<=.0 or pose!="seat":return
-	var u:=.36-recoil_left
-	var brace:=smoothstep(.0,.056,u)*(1.-smoothstep(.076,.356,u))
-	lean-=.077*brace
-	neck-=.046*brace
-	wing_angle+=.048*brace
-	eyelid=maxf(eyelid,.86*brace)
-	hem_shift-=.064*brace
-	feathers+=.044*brace
-	cloth_drag-=.023*brace
+	if recoil_left<=.0:return
+	var w:=_recoil_weights()
+	var kick:=w.x
+	var catch_body:=w.y
+	var cover:=w.z
+	var flare:=w.w
+	if pose!="seat":
+		# Leave the flight path and its landing intact.
+		neck-=.078*kick
+		wing_angle+=.17*flare
+		cloth_drag-=.037*kick
+		return
+	# Keep the pelvis on the cushion and the far hand on the armrest.
+	# During a cast the card still owns the striking hand.
+	var hand_free:=action==""
+	var amount:=1. if hand_free else .46
+	lean+=(-.24*kick+.207*catch_body)*amount
+	neck+=-.097*kick+.157*catch_body
+	wing_angle+=.73*flare-.23*catch_body
+	length_k+=.196*flare
+	feathers+=-.35*flare+.37*catch_body
+	cloth_drag+=-.043*kick+.054*(flare-catch_body)
+	if hand_free:
+		shoulder_shift+=-.38*kick+.29*catch_body
+		elbow_shift-=1.24*cover
+		hand_shift+=.27*kick-.14*catch_body
+		foreshorten+=.73*catch_body
+		hem_shift+=-.35*flare+.24*catch_body
+		finger_mix=cover
+		fingers_closed=.77*catch_body
 
 func _chair_xf() -> Transform2D:
 	var z:=.836-.253*step
@@ -1922,6 +2050,11 @@ func _clear_stardust() -> void:
 	ash_cloud=null
 	ash_material=null
 
+func _set_local_basis() -> void:
+	var inverse:=global_transform.affine_inverse()
+	material.set_shader_parameter("home",global_position)
+	material.set_shader_parameter("basis_inv",Vector4(inverse.x.x,inverse.y.x,inverse.x.y,inverse.y.y))
+
 func moonfall_tick(delta:float,t:float,tier:int) -> void:
 	if not is_instance_valid(source) or not source.is_inside_tree():
 		cancel()
@@ -1936,7 +2069,7 @@ func moonfall_tick(delta:float,t:float,tier:int) -> void:
 		ash_tier=tier
 	if _end_queued:return
 	ash_t=t
-	transform=get_parent().get_global_transform_with_canvas().affine_inverse()*source.get_global_transform_with_canvas()*Transform2D(0.,Vector2.ONE*1.235,0.,Vector2(0.,-22.))
+	transform=get_parent().get_global_transform_with_canvas().affine_inverse()*source.get_global_transform_with_canvas()*model_fit
 	visible=source.is_visible_in_tree()
 	modulate=Color(1.,1.,1.,old_alpha)
 	z_index=0
@@ -1944,9 +2077,7 @@ func moonfall_tick(delta:float,t:float,tier:int) -> void:
 	age=t
 	clock+=delta*(1.-smoothstep(.14,.81,t))
 	if t<1.94 or delta==.0:_animate()
-	var inverse:=global_transform.affine_inverse()
-	material.set_shader_parameter("home",global_position)
-	material.set_shader_parameter("basis_inv",Vector4(inverse.x.x,inverse.y.x,inverse.x.y,inverse.y.y))
+	_set_local_basis()
 	material.set_shader_parameter("farewell",t)
 	material.set_shader_parameter("quality",float(tier))
 	if tier>=0 and t>=.28 and t<2.96 and not is_instance_valid(ash_cloud):

@@ -1,24 +1,31 @@
-Astra 星穹龙姬 0.4.2｜选人界面与跨局卡面修复
+Astra 星穹龙姬 0.4.2｜月辉王座动作、选人界面与跨局卡面修复
 
-本次更新解决两处界面残留问题。换角色继续下一局时，无需为了清除上一局的卡框而重启游戏。
+这次补充更新沿用 0.4.2 版本号。已经安装 0.4.2 的玩家也需要更新。
 
-【选人界面】
-• 切到其他角色或随机角色时，Astra 的「外观搭配」、斩杀速度条和恢复按钮会一起隐藏。
-• 单人选人时，点「外观搭配」标题旁的「隐藏」，即可收起面板、放大预览和调速条。动态立绘继续播放。想再次调整时，点角色介绍上方的「外观与调速」。
-• 收起状态会自动保存，不改变已选的模型、卡面、卡框和斩杀速度。
+【月辉王座 HD】
+• 打出《自动化》等无色能力牌时，龙姬会留在王座上抬手施法。没有专属动作的技能和攻击也不再闪回经典模型。
+• 受到攻击并掉血时，龙姬会后仰、振翼、抬臂护身，再坐稳。连续受击时动作自然衔接，完全格挡时保留格挡反馈。
+• 进入商店和收起货架后，龙姬都坐在高背王座上。
+• 休息处新增火堆待机。龙姬坐在原木上，睁眼托起星火，收翼后缓缓抬头。商店与休息处仍可分别关闭角色外观。
 
-【跨局卡面】
-• 修复使用 Astra 后改玩其他角色时，上一局的卡框、卡名和装饰可能叠到新卡上的问题。
-• 修复预览换牌时，插画已经更新，标题、费用或牌面描述仍显示上一张牌的情况。
-• 无色牌沿用原插画和既有银白框规则。月辉王座 HD、双斩杀和战报设置保持不变。
+【选人界面与跨局卡面】
+• 单人选人时，点「外观搭配」旁的「隐藏」收起面板、预览和调速条，点「外观与调速」恢复。游戏会记住收起状态。切到其他角色或随机角色时，整组控件会一起隐藏。
+• 修复换角色开新局后，旧卡框、卡名和装饰可能叠到新牌上的问题。换牌预览时费用、标题和描述同步刷新。无色牌保留原插画和银白框。
 
-本次不改变卡牌数值、战斗规则或联机斩杀范围。工坊玩家等 Steam 下载完成后重启游戏。手动安装请先退出游戏，将旧模块移出 mods 备份，再整套更新四个模块。同名模块只启用一个来源。
+卡牌数值、战斗规则、双斩杀和战报设置保持不变。工坊玩家请等 Steam 下载完成后重启游戏。手装玩家请退出游戏，重新下载四合一包，把旧模块移出 mods 备份后整套替换。每个模块只启用一个来源。
 
-Astra 0.4.2 | Character selection and card display fixes
+Astra 0.4.2 | Moon Throne HD animations, character selection and card fixes
 
-• Switching to another character or Random now hides Astra's appearance panel, finisher speed controls and restore button.
-• On the solo character select screen, click Hide beside Appearance to collapse the controls and preview. The portrait stays animated. Click Show controls above the character description to bring them back. Your preference is saved separately from your appearance and speed choices.
-• Fixed Astra frames, titles and decorations appearing over another character's cards in a later run. Fixed previews that could show the previous card's title, cost or rules text after the artwork changed.
-• Colorless cards retain their original art and existing silver frame behavior. Moon Throne HD, both solo finishers, report timing and gameplay remain unchanged.
+This update keeps version 0.4.2. Please update even if you already have the first 0.4.2 build.
 
-Restart the game once Steam finishes the update. For manual installs, exit the game, move the old modules outside mods and replace all four together. Use only one source for each module.
+Moon Throne HD
+• Colorless Powers and other cards without unique animations now use seated casts or attacks without briefly showing the Classic model.
+• Astra recoils, spreads her wings and raises her arm when an attack costs her HP. Consecutive hits flow into one another. Fully blocked attacks keep the block effect.
+• Astra stays on her throne in the shop, including when you close the inventory.
+• At rest sites she sits on the log, watches a spark in her palm and folds her wings. The shop and rest site appearance toggles still work independently.
+
+Character selection and card display
+• Use Hide beside Appearance and Show controls to collapse and restore the solo selection panel. Your preference is saved. Switching to another character or Random hides all Astra controls.
+• Fixed frames, titles and decorations carrying over to another character's cards in a later run. Previews refresh their title, cost and text together. Colorless cards keep their original art and silver frames.
+
+Balance, combat rules, finishers and report settings are unchanged. Restart the game once Steam finishes downloading. For manual installs, download the updated archive, exit the game and back up the old modules outside mods before replacing all four. Use one source per module.

@@ -1,5 +1,7 @@
 # 从源码构建 Astra 0.4.2
 
+月辉王座补充更新使用 [v0.4.2-moonlight 源码](https://github.com/Sakuraba-Akatsuki/AstraRegent/tree/v0.4.2-moonlight) 和原 0.4.2 发布页上更新后的同名手装包。首发标签 `v0.4.2` 对应首发包。两个版本的校验值不同。
+
 [English instructions](#build-on-windows) · [返回项目首页](../README.md)
 
 玩家直接使用 [0.4.2 手装包](https://github.com/Sakuraba-Akatsuki/AstraRegent/releases/download/v0.4.2/AstraRegent-0.4.2.zip) 或订阅工坊即可。下面的步骤供修改代码、文案或特效的开发者使用。
@@ -41,7 +43,7 @@ pwsh -File ./build.ps1 -GameDir "D:\SteamLibrary\steamapps\common\Slay the Spire
 
 ## Build on Windows
 
-Use the official 0.4.2 manual archive for artwork and audio. The build checks its SHA-256 against `SHA256SUMS.txt`.
+Pair [v0.4.2-moonlight](https://github.com/Sakuraba-Akatsuki/AstraRegent/tree/v0.4.2-moonlight) with the updated manual archive on the 0.4.2 release page. The original `v0.4.2` tag requires the first archive. The build checks the SHA-256 against `SHA256SUMS.txt`.
 
 Install PowerShell 7.4+, .NET 9 SDK and Node.js 20+. Use the Windows game files for v0.115.0 and the [BaseLib](https://steamcommunity.com/sharedfiles/filedetails/?id=3737335127) and [RitsuLib](https://steamcommunity.com/sharedfiles/filedetails/?id=3747602295) Workshop assemblies to compile both optional settings adapters. Players do not need these libraries to run the mod.
 

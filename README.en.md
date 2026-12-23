@@ -8,7 +8,12 @@
 
 Astra is a cosmetic overhaul of the Regent by **樱庭晓 (Sakuraba-Akatsuki)**. No other mods are required. Gameplay and card values stay the same.
 
-## 0.4.2 · Character selection and card display fixes
+## 0.4.2 · Moon Throne HD, character selection and card fixes
+
+This update keeps version 0.4.2. If you installed the first build, let Steam update it or download the new archive above. The matching source is [v0.4.2-moonlight](https://github.com/Sakuraba-Akatsuki/AstraRegent/tree/v0.4.2-moonlight).
+
+- Colorless Powers and other cards without unique animations now keep Astra on her HD throne. When an attack costs her HP, she recoils, spreads her wings and raises her arm. Consecutive hits flow into one another.
+- Astra keeps her throne in the shop. At rest sites she sits on a log, watches a spark in her palm and folds her wings. Both scenes retain their own appearance toggles.
 
 - Switching to another character or Random hides Astra's appearance and finisher controls.
 - On the solo character screen, click [Hide](docs/previews/11-Speed-Select.png) beside Appearance to collapse the controls. Click [Show controls](docs/previews/13-Show-Controls.png) to restore them. Your preference is saved and the portrait stays animated.

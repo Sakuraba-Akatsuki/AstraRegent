@@ -2229,7 +2229,8 @@ func _on_card_played_ex(card_id: String, is_attack: bool, target_offset: Vector2
 	var is_sig := SIGNATURE_CARDS.has(card_id)
 	_clear_action_lock()
 	_instant = instant
-	if is_instance_valid(_moon) and _moon_requested():_moon.call("begin",card_id,strength,minion_key,instant)
+	if is_instance_valid(_moon) and _moon_requested():
+		_moon.call("begin",card_id,strength,minion_key,instant,is_attack)
 	# Some plays finish long after damage. Re-enabling sound mid-play must
 	# never produce an orphan tail for a strike made while muted.
 	_cast_audible = not instant and bool(_get_setting("enable_sfx", true))
@@ -3641,7 +3642,7 @@ func _moon_step(delta:float)->void:
 	if not _moon.is_inside_tree():return
 	_moon.call("observe_aim",_aimed_card_id if not _party_remote else "",delta)
 	_moon.call("aim_decree",_aimed_card_id=="devastate" and not _party_remote,delta,_hovered_card_id=="devastate" and not _party_remote)
-	_moon.call("tick",delta,true,_locked_anim!="" and _v5_pose_time()<_action_lock_until,bool(_get_setting("enable_card_vfx",true)))
+	_moon.call("tick",delta,bool(_get_setting("enable_card_vfx",true)))
 
 func _north_ready()->bool:
 	if not is_instance_valid(_signature):return false

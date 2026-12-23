@@ -13,8 +13,10 @@ const ASTRA_ICON := "res://astra_regent/ui/character_icon_regent.png"
 var _applied: bool = false
 var _vanilla_res: Variant = null
 var _vanilla_extra: Variant = null
+var _rest_animation := ""
 var _poll: float = 0.0
 var _select_fit_frames: int = 0
+var _room_moon: Node2D
 
 func _ready() -> void:
 	call_deferred("_capture_and_sync")
@@ -67,11 +69,39 @@ func _process(delta: float) -> void:
 		_sync()
 		if scene_kind == "select" and _applied:
 			_fit_select_visuals()
+	if is_instance_valid(_room_moon):
+		_room_moon.call("tick",delta,false)
+
+# Keep the game's character node, animation tracks, click targets and bubbles.
+# Draw the HD rig next to its Spine sprite, below the camp's ControlRoot.
+func _sync_room_moon(want:bool) -> void:
+	if not want:
+		if is_instance_valid(_room_moon):
+			_room_moon.call("cancel")
+			_room_moon.queue_free()
+			_room_moon=null
+		return
+	if is_instance_valid(_room_moon):return
+	var host:=get_parent()
+	var sp:=host.get_node_or_null("SpineSprite2" if scene_kind=="rest_site" else "SpineSprite") as Node2D
+	if sp==null:return
+	var rig:=load("res://astra_regent/scripts/astra_moon.gd") as Script
+	if rig==null or not rig.can_instantiate():return
+	_room_moon=rig.new() as Node2D
+	_room_moon.name="AstraRoomMoon"
+	host.add_child(_room_moon)
+	host.move_child(_room_moon,sp.get_index()+1)
+	_room_moon.call("bind",sp,false,false,scene_kind)
+	_room_moon.call("tick",0.,false)
 
 func _sync() -> void:
 	if not is_inside_tree():
 		return
 	var want := bool(_get_setting(_setting_key(), true))
+	if scene_kind in ["merchant","rest_site"]:
+		var hd:=bool(_get_setting("enable_combat_model",true)) and int(_get_setting("combat_model_style",0))==1
+		_sync_room_moon(want and hd)
+		if is_instance_valid(_room_moon):want=false
 	if scene_kind == "icon":
 		# A newly assigned texture can arrive after _ready on the same control.
 		# Only replace the two paths owned by the Regent icon and its Astra variant.
@@ -103,11 +133,16 @@ func _sync() -> void:
 			var sp := p.get_node_or_null("SpineSprite2")
 			if sp != null and "skeleton_data_res" in sp:
 				if want and ResourceLoader.exists("res://astra_regent/spine/astra_rest_skel_data.tres"):
+					# The native rest skeleton does not have Astra's idle_loop.
+					var state = sp.get_animation_state()
+					var track = state.get_current(0) if state!=null else null
+					if track!=null and track.get_animation()!=null:
+						_rest_animation=str(track.get_animation().get_name())
 					sp.set("skeleton_data_res", load("res://astra_regent/spine/astra_rest_skel_data.tres"))
 					_play_anim(sp, "idle_loop")
 				elif _vanilla_res != null:
 					sp.set("skeleton_data_res", _vanilla_res)
-					_play_anim(sp, "idle_loop")
+					if _rest_animation!="":_play_anim(sp, _rest_animation)
 		"merchant":
 			var sp := p.get_node_or_null("SpineSprite")
 			if sp != null and "skeleton_data_res" in sp:
@@ -204,6 +239,7 @@ func _stop_idle()->void:
 
 func _exit_tree()->void:
 	if scene_kind=="select":_stop_idle()
+	if is_instance_valid(_room_moon):_sync_room_moon(false)
 
 func _show_idle(delta:float)->void:
 	var host:=get_parent() as Control
