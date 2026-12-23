@@ -146,7 +146,11 @@ internal static partial class RoyalCardFrame
         }
         void BindPortrait(Texture2D? picture)
         {
-            if(picture==null || _mix==null)return;
+            if(_mix==null)return;
+            if(picture==null){
+                _mix.SetShaderParameter("portrait",default(Variant));
+                return;
+            }
             Vector4 uv=new(0,0,1,1);
             if(picture is AtlasTexture a && a.Atlas!=null){
                 var size=a.Atlas.GetSize();

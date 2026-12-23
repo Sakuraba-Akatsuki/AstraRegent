@@ -18,6 +18,12 @@ namespace AstraRegent;
 internal static class AstralWardrobe
 {
     static readonly ConditionalWeakTable<NCharacterSelectScreen,OutfitView> Windows=new();
+    [HarmonyPrefix, HarmonyPriority(Priority.First)]
+    static void BeforeSelection(NCharacterSelectScreen __instance,NCharacterSelectButton __0)
+    {
+        // Retire the old controls before another skin replaces the background.
+        if(__0 is not {IsRandom:false,IsLocked:false,Character:Regent})Close(__instance);
+    }
     [HarmonyPostfix]
     static void Postfix(NCharacterSelectScreen __instance,NCharacterSelectButton __0)
     {
@@ -28,17 +34,16 @@ internal static class AstralWardrobe
         if(!GodotObject.IsInstanceValid(screen)||!screen.IsInsideTree()||screen.IsQueuedForDeletion())return;
         try{
             who??=screen.FindChildren("*","Control",true,false).OfType<NCharacterSelectButton>().FirstOrDefault(x=>x.IsSelected);
-            bool active=who!=null && !who.IsRandom && !who.IsLocked && who.Character is Regent;
-            screen.SetMeta("astra_outfit",active);
-            if(active)Windows.GetValue(screen,k=>new OutfitView(k)).Select(true);
-            else if(Windows.TryGetValue(screen,out var view))view.Select(false);
+            if(who is {IsRandom:false,IsLocked:false,Character:Regent})
+                Windows.GetValue(screen,k=>new OutfitView(k)).Track(who);
+            else Close(screen);
         }catch(Exception ex){GD.PrintErr("ASTRA_SELECT selector unavailable: "+ex);}
     }
     internal static void Close(NCharacterSelectScreen screen)
     {
         if(!GodotObject.IsInstanceValid(screen))return;
         screen.SetMeta("astra_outfit",false);
-        if(Windows.TryGetValue(screen,out var view))view.Select(false);
+        if(Windows.TryGetValue(screen,out var view))view.Track(null);
     }
     internal static void Forget(NCharacterSelectScreen screen)=>Windows.Remove(screen);
 }
@@ -73,8 +78,10 @@ internal sealed class OutfitView
     readonly Control? backstop;
     readonly Control? readyPanel;
     readonly Label fallback;
-    bool expanded=true,selected,disposed,zoomed,blockInput,hoverPreview;
-    bool compact;
+    bool selected,disposed,zoomed,blockInput,hoverPreview;
+    bool compact,partyOpen;
+    NCharacterSelectButton? tracked;
+    static readonly NodePath RegentScene=new("AnimatedBg/REGENT_bg");
     NCard? card;
     int modelId=-1,previousArt=-1,previousFrame=-1;
     readonly string[] rowNames={"Battle","Artwork","Frame"};
@@ -174,7 +181,7 @@ internal sealed class OutfitView
         largeTitle=Caption(large,"Current",36,9,611,46,23,Col("f5da9a"));
         var xButton=Key(large,"Close",633,8,55,48,30);xButton.Text="×";xButton.Pressed+=()=>SetZoom(false);
         reveal=Key(root,"Compact",0,0,266,56,25);
-        reveal.Pressed+=()=>{expanded=!expanded;Layout();};
+        reveal.Pressed+=ToggleControls;
         reveal.Visible=false;
         foreach(var state in new[]{"normal","hover","focus","pressed"}){
             var style=new StyleBoxFlat{BgColor=Col(state=="normal"?"0d1633ec":"202c55fc"),BorderColor=Col(state=="normal"?"ad8859":"ffe6a7")};
@@ -186,6 +193,12 @@ internal sealed class OutfitView
         decor.Draw+=()=>DrawTrim(decor);
         root.MoveChild(illustration,root.GetChildCount()-1);
         root.TreeExiting+=Detach;
+        // Let Godot finish propagating a replacement menu's Show() to the
+        // children before hiding the whole group. A nested Hide() can leave
+        // the rate buttons marked visible even though the parent is hidden.
+        root.VisibilityChanged+=()=>{
+            if(root.IsVisibleInTree())Callable.From(GuardVisibility).CallDeferred();
+        };
         screen.Resized+=Layout;
         if(remote!=null)remote.VisibilityChanged+=Layout;
         if(readyPanel!=null)readyPanel.VisibilityChanged+=Layout;
@@ -198,6 +211,8 @@ internal sealed class OutfitView
     void Detach()
     {
         if(disposed)return;
+        Track(null);
+        root.Hide();
         disposed=true;AstraSettings.Changed-=Sync;
         if(GodotObject.IsInstanceValid(parent)){
             parent.Resized-=Layout;
@@ -207,21 +222,69 @@ internal sealed class OutfitView
             if(GodotObject.IsInstanceValid(backstop))backstop!.VisibilityChanged-=Layout;
             AstralWardrobe.Forget(parent);
         }
+        // A detached submenu may be cached and re-added. Never leave a
+        // visible, disconnected instance next to the newly attached panel.
+        if(!root.IsQueuedForDeletion()&&GodotObject.IsInstanceValid(parent)&&!parent.IsQueuedForDeletion())root.QueueFree();
     }
-    public void Select(bool active)
+
+    internal void Track(NCharacterSelectButton? button)
     {
         if(disposed)return;
+        if(tracked==null && button!=null)RenderingServer.FramePreDraw+=CheckSelection;
+        if(tracked!=null && button==null)RenderingServer.FramePreDraw-=CheckSelection;
+        tracked=button;
+        CheckSelection();
+    }
+
+    bool MatchesSelection()
+    {
+        // A custom picker can update the lobby without clicking the native
+        // button. Neither a stale Regent button nor a teammate is sufficient.
+        if(!Live(tracked)||!tracked!.IsSelected||tracked.IsRandom||tracked.IsLocked||tracked.Character is not Regent||
+            !Live(parent)||!parent.IsVisibleInTree()||parent.Lobby?.LocalPlayer.character is not Regent)return false;
+        if(!tracked.IsVisibleInTree()&&(!Live(backdrop)||!backdrop!.IsVisibleInTree()))return false;
+        var scene=parent.GetNodeOrNull<Control>(RegentScene);
+        return Live(scene)&&scene!.IsVisibleInTree()&&scene.Modulate.A>.001f;
+    }
+
+    void GuardVisibility()
+    {
+        if(!disposed&&Live(root)&&root.Visible&&(!selected||blockInput||!MatchesSelection()))root.Hide();
+    }
+
+    void CheckSelection()
+    {
+        if(disposed)return;
+        bool active=MatchesSelection();
+        if(active==selected)return;
         selected=active;
-        if(!active)SetZoom(false);
-        if(active){
-            SetupCard();
-            Sync();
+        parent.SetMeta("astra_outfit",active);
+        if(!active){
+            root.Hide();
+            hoverPreview=false;
+            SetZoom(false);
+            return;
         }
+        SetupCard();
+        Sync();
+    }
+
+    void ToggleControls()
+    {
+        if(!selected||blockInput||!MatchesSelection())return;
+        SetZoom(false);
+        if(compact)partyOpen=!partyOpen;
+        else{
+            var cfg=AstraSettings.Current;
+            cfg.HideSelectControls=!cfg.HideSelectControls;
+            AstraSettings.Save();
+        }
+        reveal.ReleaseFocus();
         Layout();
     }
     void Advance(int section,int dir)
     {
-        if(!selected||disposed||blockInput||!root.IsVisibleInTree())return;
+        if(!selected||disposed||blockInput||!root.IsVisibleInTree()||!MatchesSelection())return;
         var cfg=AstraSettings.Current;
         if(section==0){
             int modelId=cfg.EnableCombatModel?cfg.CombatModelStyle:2;
@@ -275,7 +338,6 @@ internal sealed class OutfitView
             arrows[i,0].Disabled=v.Disabled;arrows[i,1].Disabled=v.Disabled;
         }
         fallback.Text=zh?"七星":"Seven Stars";
-        reveal.Text=zh?"外观搭配":"Appearance";
         enlarge.TooltipText=zh?"查看外观预览":"Inspect appearance";
         largeTitle.Text=names[character]+"   ·   "+texts[1]+"   ·   "+texts[2];
         largeTitle.AddThemeFontSizeOverride("font_size",zh?24:20);
@@ -302,7 +364,7 @@ internal sealed class OutfitView
                 catch(Exception e){GD.PrintErr("ASTRA_SELECT card update: "+e.Message);}
             }
         }
-        PositionExamples();panel.QueueRedraw();
+        Layout();panel.QueueRedraw();
     }
     static ShaderMaterial? PortraitMaterial;
     Texture2D? ModelImage(int id)
@@ -352,29 +414,37 @@ internal sealed class OutfitView
         // Avoid moving the native information panel or the party roster.
         left=Math.Clamp(left,32,Math.Max(32,vp.X-730));
         bool party=remote?.Visible==true;
-        if(party!=compact){compact=party;expanded=!party;}
+        if(party!=compact){compact=party;partyOpen=false;}
         float top=backdrop!=null?backdrop.GlobalPosition.Y:321f;
         if(top<230||top>vp.Y*.6f)top=321f+(vp.Y-1080f)*.5f;
         root.Position=new Vector2(left,Math.Max(14f,top-266f));
-        panel.Visible=!compact||expanded;
-        reveal.Visible=compact;
-        reveal.Position=new Vector2(6,top+404-root.Position.Y+9);
+        bool expanded=compact?partyOpen:!AstraSettings.Current.HideSelectControls;
+        panel.Visible=expanded;
+        reveal.Visible=true;
         float shift=0;
         if(compact&&expanded){
            float right=(remote!.GetGlobalRect().End.X+16f)-parent.GlobalPosition.X;
            shift=Math.Max(0,Math.Min(vp.X-719,right)-left);
            root.Position=new Vector2(left+shift,Math.Max(10f,top-261f));
-           reveal.Position=new Vector2(6-shift,top+413-root.Position.Y);
         }
-        if(compact)reveal.Text=expanded?(Zh?"收起外观":"Close panel"):(Zh?"外观搭配":"Appearance");
+        if(compact){
+            reveal.Position=new Vector2(6-shift,top+413-root.Position.Y);
+            reveal.Size=new Vector2(266,56);
+            reveal.Text=expanded?(Zh?"收起外观":"Close panel"):(Zh?"外观搭配":"Appearance");
+        }else{
+            reveal.Position=expanded?new Vector2(295,10):new Vector2(0,top-68-root.Position.Y);
+            reveal.Size=expanded?new Vector2(105,43):new Vector2(Zh?197:220,54);
+            reveal.Text=expanded?(Zh?"隐藏":"Hide"):(Zh?"外观与调速":"Show controls");
+        }
+        reveal.AddThemeFontSizeOverride("font_size",compact?25:expanded?22:24);
         illustration.Visible=panel.Visible;
         if(!panel.Visible&&zoomed){zoomed=false;large.Hide();enlarge.Text="";}
         // Stay below the information / expanded preview. The same space is
         // reserved for the outfit toggle when a party lobby is shown.
         float lower=Math.Max(top+402,backdrop?.GetGlobalRect().End.Y??top+402)+14;
         speed.Root.Position=new Vector2(-shift,lower-root.Position.Y);
-        speed.Root.Visible=!compact && lower+speed.Root.Size.Y<=vp.Y-158;
-        decor.Visible=!compact&&!zoomed;
+        speed.Root.Visible=expanded && !compact && lower+speed.Root.Size.Y<=vp.Y-158;
+        decor.Visible=expanded&&!compact&&!zoomed;
         decor.Position=new Vector2(.0f,top-root.Position.Y);
         decor.Size=new Vector2(700,backdrop?.Size.Y??402f);
         decor.QueueRedraw();
@@ -433,8 +503,9 @@ internal sealed class OutfitView
         Star(n,415,123,6.4f,g);
         Star(n,37,31,13,g);
         n.DrawCircle(new Vector2(37,31),8.9f,g,false,1.1f,true);
-        Line(n,Zh?198:243,32,389,32,Col("a892717b"));
-        Star(n,386,32,4,g);
+        float end=compact?386:276;
+        Line(n,Zh?198:243,32,end,32,Col("a892717b"));
+        Star(n,end,32,4,g);
         for(int i=0;i<3;i++){
            float y=54+58*i;
            Symbol(n,i,new Vector2(36,y+28));

@@ -27,6 +27,7 @@ public sealed class AstraSettingsData
     public bool EnableUiDragZoom { get; set; } = true;
     public int CardFrameStyle { get; set; } = 0; // 0=星夜靛蓝, 1=月白星银, 2=储君原版
     public bool EnableCharSelect { get; set; } = true;
+    public bool HideSelectControls { get; set; }
     public bool EnableRestSite { get; set; } = true;
     public bool EnableMerchant { get; set; } = true;
     public bool EnableUiIcons { get; set; } = true;

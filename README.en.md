@@ -1,12 +1,20 @@
 # Astra · Regent skin for Slay the Spire 2
 
-[简体中文](README.md) · **[Download v0.4.1 for Windows](https://github.com/Sakuraba-Akatsuki/AstraRegent/releases/download/v0.4.1/AstraRegent-0.4.1.zip)** · [Steam Workshop](https://steamcommunity.com/sharedfiles/filedetails/?id=3854831271) · [Release notes](docs/CHANGELOG-0.4.1.txt) · [Build from source](docs/BUILD.md)
+[简体中文](README.md) · **[Download v0.4.2 for Windows](https://github.com/Sakuraba-Akatsuki/AstraRegent/releases/download/v0.4.2/AstraRegent-0.4.2.zip)** · [Steam Workshop](https://steamcommunity.com/sharedfiles/filedetails/?id=3854831271) · [Release notes](docs/CHANGELOG-0.4.2.txt) · [Build from source](docs/BUILD.md)
 
 > “This anomaly is missing from my star chart.”
 
 ![Astra on the character selection screen](docs/previews/01-Astra.jpg)
 
 Astra is a cosmetic overhaul of the Regent by **樱庭晓 (Sakuraba-Akatsuki)**. No other mods are required. Gameplay and card values stay the same.
+
+## 0.4.2 · Character selection and card display fixes
+
+- Switching to another character or Random hides Astra's appearance and finisher controls.
+- On the solo character screen, click [Hide](docs/previews/11-Speed-Select.png) beside Appearance to collapse the controls. Click [Show controls](docs/previews/13-Show-Controls.png) to restore them. Your preference is saved and the portrait stays animated.
+- Fixed Astra's frames, titles and decorations appearing over another character's cards in a later run. Card previews also refresh their text and costs when the displayed card changes. The existing silver frame behavior for Colorless cards stays the same.
+
+[Full 0.4.2 release notes](docs/CHANGELOG-0.4.2.txt)
 
 ## 0.4.1 · Finisher speed and model fix
 
@@ -30,7 +38,7 @@ Moon Throne HD gives Astra a side-facing seat on a crescent throne. Play Big Ban
 
 ## Install
 
-Subscribe on Steam Workshop or download `AstraRegent-0.4.1.zip` above (382.4 MB). The GitHub *Code → Download ZIP* archive contains source files only.
+Subscribe on Steam Workshop or download `AstraRegent-0.4.2.zip` above (382.4 MB). The GitHub *Code → Download ZIP* archive contains source files only.
 
 1. Quit the game. Move any old Astra folders outside the game’s `mods` directory for safekeeping.
 2. Extract the download and copy the four folders inside `mods` to `Slay the Spire 2/mods/`. Check that you have `mods/AstraRegent/AstraRegent.json`.

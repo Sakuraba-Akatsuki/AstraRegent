@@ -4,7 +4,7 @@
   "author": "樱庭晓",
   "pck_name": "AstraRegent",
   "description": "选择储君即可使用星穹龙姬。在选人页切换模型、卡面与卡框。内含动态立绘、新版王座动作、战斗特效和两套单人斩杀。无需前置。Optional Regent cosmetics with a live portrait, appearance controls and two single-player finishers. No required mods.",
-  "version": "0.4.1",
+  "version": "0.4.2",
   "min_game_version": "0.114.0",
   "has_pck": true,
   "has_dll": true,

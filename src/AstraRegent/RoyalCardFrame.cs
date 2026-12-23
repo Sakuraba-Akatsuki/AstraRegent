@@ -80,13 +80,12 @@ internal static partial class RoyalCardFrame
         {
             if (card.Model is not { } model || card.Visibility != ModelVisibility.Visible || !Eligible(model))
             {
-                Reset(card);
-                if (card.IsInGroup(Group)) card.RemoveFromGroup(Group);
+                ReleaseCard(card);
                 return;
             }
             if (!card.IsInGroup(Group)) card.AddToGroup(Group);
             Initialize();
-            if (_failed || !Enabled) { Reset(card); return; }
+            if (_failed || !Enabled) { RemoveSkin(card); return; }
             var skin = Skins.GetValue(card, n => new Skin(n));
             skin.Apply(model);
         }
@@ -95,20 +94,43 @@ internal static partial class RoyalCardFrame
             _failed = true;
             GD.PrintErr("[AstraRegent] Royal frame disabled: " + ex);
             if (Engine.GetMainLoop() is SceneTree tree)
-                foreach (var n in tree.GetNodesInGroup(Group)) if (n is NCard c) Reset(c);
+                foreach (var n in tree.GetNodesInGroup(Group)) if (n is NCard c) RemoveSkin(c);
         }
     }
 
-    static void Reset(NCard card)
+    static void RemoveSkin(NCard card)
     {
-        if (Skins.TryGetValue(card, out var skin)) skin.Restore();
+        if (!Skins.TryGetValue(card, out var skin)) return;
+        Skins.Remove(card);
+        skin.Unmount();
+    }
+
+    static void ReleaseCard(NCard card)
+    {
+        if (card.IsInGroup(Group)) card.RemoveFromGroup(Group);
+        RemoveSkin(card);
+    }
+
+    // Preview widgets can replace the model off-tree, without returning
+    // the card to the pool or running an in-tree Refresh first.
+    [HarmonyPatch(typeof(NCard), nameof(NCard.Model), MethodType.Setter)]
+    static class RebindCard
+    {
+        [HarmonyPrefix, HarmonyPriority(Priority.First)]
+        static void BeforeRebind(NCard __instance, CardModel? __0)
+        {
+            if (ReferenceEquals(__instance.Model, __0) || !Skins.TryGetValue(__instance, out var skin)) return;
+            if (__0 != null && !__instance.IsInsideTree() && __instance.DisplayingPile == PileType.None)
+                skin.CheckPreviewOnEnter(__instance, __0);
+            ReleaseCard(__instance);
+        }
     }
 
     [HarmonyPatch(typeof(NCard), "OnFreedToPool")]
     static class ReturnCard
     {
         [HarmonyPrefix]
-        static void BeforeReturn(NCard __instance) => Reset(__instance);
+        static void BeforeReturn(NCard __instance) => ReleaseCard(__instance);
     }
 
     sealed partial class Skin
@@ -268,7 +290,44 @@ internal static partial class RoyalCardFrame
             Render(model,face,hand);
         }
 
-        public void Restore()
+        // Reload updates the art off-tree, but the previous title, cost and
+        // rules survive until UpdateVisuals. Defer to the host if it already
+        // refreshed the preview, changed its model again or moved it to a pile.
+        public void CheckPreviewOnEnter(NCard card, CardModel next)
+        {
+            var label = _title;
+            var previous = label.Text;
+            card.Connect(Node.SignalName.TreeEntered, Callable.From(() => {
+                if (!GodotObject.IsInstanceValid(card) || !card.IsInsideTree() || !card.IsNodeReady() ||
+                    card.IsQueuedForDeletion() || card.Visibility != ModelVisibility.Visible ||
+                    card.DisplayingPile != PileType.None || !ReferenceEquals(card.Model, next) ||
+                    !GodotObject.IsInstanceValid(label) || label.Text != previous || previous == next.Title) return;
+                card.UpdateVisuals(PileType.None, CardPreviewMode.None);
+            }), (uint)(GodotObject.ConnectFlags.OneShot | GodotObject.ConnectFlags.Deferred));
+        }
+
+        // Hidden children still follow an NCard into another character's
+        // hand. Detach only our own nodes before the same card can be reused.
+        public void Unmount()
+        {
+            Restore();
+            UnmountLayer(_frame);
+            UnmountLayer(_jewel);
+            UnmountLayer(_caption);
+            UnmountLayer(_kind);
+            UnmountLayer(_rules);
+            UnmountLayer(_outline);
+        }
+
+        static void UnmountLayer(Control? layer)
+        {
+            if (layer == null || !GodotObject.IsInstanceValid(layer)) return;
+            layer.Hide();
+            layer.GetParent()?.RemoveChild(layer);
+            if (!layer.IsQueuedForDeletion()) layer.QueueFree();
+        }
+
+        void Restore()
         {
             _frame.Visible=_jewel.Visible=_caption.Visible=false;
             for(int i=_restore.Count-1;i>=0;i--)_restore[i]();
