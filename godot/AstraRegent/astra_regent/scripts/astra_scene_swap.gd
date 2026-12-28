@@ -9,6 +9,8 @@ extends Node
 @export var scene_kind: String = "rest_site"
 const NATIVE_ICON := "res://images/ui/top_panel/character_icon_regent.png"
 const ASTRA_ICON := "res://astra_regent/ui/character_icon_regent.png"
+const LAKESHORE_RIG := preload("res://astra_regent/scripts/astra_lakeshore.gd")
+const MOON_RIG := preload("res://astra_regent/scripts/astra_moon.gd")
 
 var _applied: bool = false
 var _vanilla_res: Variant = null
@@ -85,9 +87,10 @@ func _sync_room_moon(want:bool) -> void:
 	var host:=get_parent()
 	var sp:=host.get_node_or_null("SpineSprite2" if scene_kind=="rest_site" else "SpineSprite") as Node2D
 	if sp==null:return
-	var rig:=load("res://astra_regent/scripts/astra_moon.gd") as Script
-	if rig==null or not rig.can_instantiate():return
-	_room_moon=rig.new() as Node2D
+	if scene_kind=="rest_site":
+		_room_moon=LAKESHORE_RIG.new()
+	else:
+		_room_moon=MOON_RIG.new()
 	_room_moon.name="AstraRoomMoon"
 	host.add_child(_room_moon)
 	host.move_child(_room_moon,sp.get_index()+1)

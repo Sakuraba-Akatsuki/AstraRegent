@@ -4,7 +4,9 @@ extends "res://astra_regent/scripts/astra_moon.gd"
 # rest-site node. The base script, merchant and combat instances stay untouched.
 # The torso turns independently. The hip, heels, wrist and fingers stay put.
 # Set once per room. The existing scene controller continues to own tick and cancel.
-var shore_mode:=2
+# Zero preserves the ordinary Moon Throne pose for other seats and when
+# the lake theme is off. This script is a static resource of the main PCK.
+var shore_mode:=0
 var shore_quiet:=false
 var shore_hover:=-1.
 var shore_healed:=-1.
@@ -14,6 +16,13 @@ var shore_wrap:=.0
 var shore_wind:=.0
 var shore_moth:=Vector2.ZERO
 var shore_alpha:=.0
+
+func astra_set_camp_pose(pose:int) -> void:
+	shore_mode=pose if pose==2 or pose==3 else 0
+	if shore_mode==0:
+		shore_hover=-1.
+		shore_healed=-1.
+		shore_quiet=false
 
 func _shore_lap(target:Vector2,twist:float) -> void:
 	var socket:=Vector2(-44.,-112.).rotated(lean)
@@ -30,6 +39,9 @@ func _shore_lap(target:Vector2,twist:float) -> void:
 	channel_u=1.
 
 func _room_idle() -> void:
+	if shore_mode==0:
+		super._room_idle()
+		return
 	var h:=shore_hover
 	var r:=shore_healed
 	var breathing:=sin(clock*1.64-.25)
@@ -106,6 +118,9 @@ func _shore_tail(hip:Vector2,t:float) -> Vector2:
 	return hip+Vector2.ZERO.bezier_interpolate(first,middle,tip,t)
 
 func _camp_ember() -> void:
+	if shore_mode==0:
+		super._camp_ember()
+		return
 	if shore_mode!=2 or shore_hover<.04:return
 	var h:=shore_hover
 	var cupped:=resting*Vector2(43.,-26.)
@@ -173,6 +188,9 @@ func _seat_front(rim:Color) -> void:
 
 # Draped, skinned tail along the same 97-station guide as the HD rig.
 func _tail() -> void:
+	if shore_mode==0:
+		super._tail()
+		return
 	var hip:=belly+Vector2(-53.,30.)*size_k
 	var joints:=PackedVector2Array()
 	var normals:=PackedVector2Array()

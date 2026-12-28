@@ -2,7 +2,9 @@
 
 [项目首页](../README.md) · [English](#build-on-windows) · [玩家安装](INSTALL.txt)
 
-下载 [v0.6.0 源码](https://github.com/Sakuraba-Akatsuki/AstraRegent/tree/v0.6.0) 和同一发布页的 [AstraRegent-0.6.0.zip](https://github.com/Sakuraba-Akatsuki/AstraRegent/releases/download/v0.6.0/AstraRegent-0.6.0.zip)，完整保留安装包。使用旧版 ZIP 或仅下载源码都缺少这版的美术、动画及录音资源。
+下载 [v0.6.0-workshop 源码](https://github.com/Sakuraba-Akatsuki/AstraRegent/tree/v0.6.0-workshop) 和同一发布页的 [AstraRegent-0.6.0.zip](https://github.com/Sakuraba-Akatsuki/AstraRegent/releases/download/v0.6.0/AstraRegent-0.6.0.zip)，完整保留安装包。使用旧版 ZIP 或仅下载源码都缺少这版的美术、动画及录音资源。
+
+首版标签 v0.6.0 保留用于对照。工坊修订标签 v0.6.0-workshop 对应本次更新后的同名 ZIP。营火动作位于 [astra_lakeshore.gd](../godot/AstraRegent/astra_regent/scripts/astra_lakeshore.gd)，场景脚本用 preload 静态引用它。无需在运行时从字符串生成脚本。
 
 ## 准备
 
@@ -22,6 +24,6 @@ pwsh -File ./build.ps1 -GameDir "D:\SteamLibrary\steamapps\common\Slay the Spire
 
 ## Build on Windows
 
-Use the v0.6.0 source tree and the matching [manual installation ZIP](https://github.com/Sakuraba-Akatsuki/AstraRegent/releases/download/v0.6.0/AstraRegent-0.6.0.zip). The repository alone lacks the artwork, model data and audio. Keep the ZIP intact. Use PowerShell 7.4+, .NET 9 SDK, Node.js 20+ and the Windows game v0.115.0. Subscribe to BaseLib and RitsuLib to compile the optional settings adapters. These libraries are optional at runtime.
+Use the v0.6.0-workshop source tree and the matching [manual installation ZIP](https://github.com/Sakuraba-Akatsuki/AstraRegent/releases/download/v0.6.0/AstraRegent-0.6.0.zip). The repository alone lacks the artwork, model data and audio. Keep the ZIP intact. Use PowerShell 7.4+, .NET 9 SDK, Node.js 20+ and the Windows game v0.115.0. Subscribe to BaseLib and RitsuLib to compile the optional settings adapters. These libraries are optional at runtime.
 
 Run the PowerShell command above from the source root with your own paths. For a separate Workshop library, pass -WorkshopDir pointing to steamapps/workshop/content/2868840. The builder validates the ZIP and reads the resource packs, module icons and 70 verified embedded resources. It uses metadata to read binary assets without executing the supplied assembly. All four managed modules are recompiled. The game, external libraries and production files are excluded. Compare the 16 files in build/mods against [the runtime hashes](runtime-0.6.0.sha256).

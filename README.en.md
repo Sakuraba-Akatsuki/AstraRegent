@@ -6,6 +6,8 @@ A cosmetic overhaul of the Regent by **樱庭晓 (Sakuraba-Akatsuki)**. No requi
 
 ![Astra's interactive portrait and bilingual captions](docs/previews/14-Regent.jpg)
 
+**0.6.0 Workshop revision**  Update all four folders if you installed the initial build. The camp animation is now part of the main resource pack. Use the [v0.6.0-workshop source](https://github.com/Sakuraba-Akatsuki/AstraRegent/tree/v0.6.0-workshop) to reproduce this download.
+
 ## 0.6.0 · A new interface
 
 **The default is Regent only.** Press **Shift + U** to switch to All characters for the cloud stairway and five mode entrances in the trailer. You can also choose the scope in the interface theme settings. U toggles the theme. Existing preferences are kept. If RitsuLib's main menu scrolling takes over the title screen, try turning off that option.

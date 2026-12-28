@@ -85,7 +85,6 @@
     <Compile Include="Core/SceneStreaming.cs" />
     <Compile Include="Voice/Bilingual.cs" />
     <Compile Include="FinisherSpeedPicker.cs" />
-    <Compile Include="Core/FirstUse.cs" />
     <Compile Include="Front/FrontStills.cs" />
     <Compile Include="Travel/Manifest.cs" />
     <Compile Include="Interactive/MeridianLoad.cs" />
@@ -152,7 +151,6 @@
     <EmbeddedResource WithCulture="false" Include="Shaders/furnace.gdshader" LogicalName="AstraRegent.Forge.furnace.gdshader" />
     <EmbeddedResource WithCulture="false" Include="Shaders/metal.gdshader" LogicalName="AstraRegent.Forge.metal.gdshader" />
     <EmbeddedResource WithCulture="false" Include="Shaders/reflection.gdshader" LogicalName="AstraRegent.Forge.reflection.gdshader" />
-    <EmbeddedResource WithCulture="false" Include="Shaders/Lakeshore.gd" LogicalName="AstraRegent.Lakeshore.gd" />
     <EmbeddedResource WithCulture="false" Include="../../build/base/embedded/AstraRegent.Astral.dragon-sky.png.bin" LogicalName="AstraRegent.Astral.dragon-sky.png" />
     <EmbeddedResource WithCulture="false" Include="../../build/base/embedded/AstraRegent.Astral.eclipse-gate.png.bin" LogicalName="AstraRegent.Astral.eclipse-gate.png" />
     <EmbeddedResource WithCulture="false" Include="../../build/base/embedded/AstraRegent.Astral.gate-01.png.bin" LogicalName="AstraRegent.Astral.gate-01.png" />

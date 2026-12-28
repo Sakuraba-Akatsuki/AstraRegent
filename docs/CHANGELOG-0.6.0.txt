@@ -1,6 +1,8 @@
 Astra 星穹龙姬 0.6.0  |  界面重制、巡星礼装与千问的店
 2026-12-28  ·  樱庭晓  ·  English below
 
+工坊修订 · 0.6.0 版本号不变。营火动作现在使用资源包内的独立 GDScript，去除运行时脚本编译和手动方法预编译。保留掌心接萤、舒翼望月与回退姿态。
+
 初次使用默认「仅储君」。想看到影片中的云端主菜单和五种模式，打开「设置 → 星穹龙姬 → 界面主题」，选择「全部角色」。在主菜单也可以按 Shift + U 切换范围。U 控制主题开关。已有主题设置会保留。
 
 一、从主菜单一路走到营火
@@ -29,6 +31,8 @@ Astra 星穹龙姬 0.6.0  |  界面重制、巡星礼装与千问的店
 • 四模块无强制前置，不改卡牌数值、奖励或战斗规则。实测环境为 Windows v0.115.0 单人。未验证真实 Steam 联机或所有第三方组合。
 
 Astra 0.6.0  |  Interface overhaul, interactive selection and Qwen's shop
+
+Workshop revision · The version stays at 0.6.0. Camp animation is now a static GDScript resource in the main pack. Runtime script compilation and manual JIT warm-up have been removed.
 
 The default scope is Regent only. For the cloud stairway and all five mode entrances, set the interface theme to All characters under Settings → Astra, or press Shift + U to switch scope at the main menu. U toggles the theme. Existing preferences are retained.
 

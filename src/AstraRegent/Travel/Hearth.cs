@@ -29,7 +29,6 @@ internal static partial class MoonInterface
             return next;
         }
     }
-    static GDScript? lakeshore;
     sealed class HearthVisit
     {
         public int Pose{get;private set;}
@@ -68,45 +67,20 @@ internal static partial class MoonInterface
             visit.Paid=true;
     }
 
-    static GDScript ShoreScript(){
-        if(lakeshore!=null&&GodotObject.IsInstanceValid(lakeshore))return lakeshore;
-        using var file=typeof(MoonInterface).Assembly.GetManifestResourceStream("AstraRegent.Lakeshore.gd");
-        using var reader=new System.IO.StreamReader(file??throw new InvalidOperationException("camp animation missing"));
-        var script=new GDScript{SourceCode=reader.ReadToEnd()};
-        if(script.Reload()!=Error.Ok||!script.CanInstantiate())throw new InvalidOperationException("cannot load camp pose");
-        return lakeshore=script;
-    }
-
     static void WatchHearth(Lease skin,Control background){
         if(tree==null||skin.Host is not NRestSiteRoom room||!LocalRegent()||LocalHero() is not {} player)return;
         var source=tree;
         var visit=campVisits.GetValue(room,_=>new HearthVisit());
         Node2D? rig=null;
-        Node2D? reference=null;
-        Script? previous=null;
         NRestSiteButton? rest=null;
         bool failed=false;
         float scan=0,options=0;
-        bool OwnRig()=>Live(rig)&&rig!.GetScript().AsGodotObject()==lakeshore;
-        void Bind(Script script,bool changed){
-            if(!Live(rig)||!Live(reference))return;
-            // Keep the one node owned and ticked by Astra's original scene
-            // controller. Release the sprite alpha before re-binding it.
-            var time=rig!.Get("clock").AsDouble();
-            rig.Call("cancel");
-            rig.SetScript(script);
-            rig.Call("bind",reference!,false,false,"rest_site");
-            rig.Set("clock",time);
-            if(changed){
-                rig.Set("shore_mode",visit.Pose);
-                rig.Set("shore_hover",visit.Motion);
-                rig.Set("shore_healed",visit.After);
-            }
-            rig.Call("tick",0.0,false);
-        }
+        // The rest site's own scene creates the rig and keeps its script for
+        // the entire visit. We only control pose and timing for the local seat.
+        bool OwnRig()=>Live(rig)&&rig!.HasMethod("astra_set_camp_pose");
         void Release(){
-            if(previous!=null&&OwnRig()&&Live(reference)&&Live(room))Bind(previous,false);
-            rig=null;previous=null;reference=null;
+            if(OwnRig())rig!.Call("astra_set_camp_pose",0);
+            rig=null;
         }
         void FindActor(){
             // A remote Regent uses their own rig. Never assume the left-most
@@ -115,15 +89,11 @@ internal static partial class MoonInterface
                 var seat=background.GetNodeOrNull<NRestSiteCharacter>("Character_"+i+"/RegentRestSite");
                 if(!Live(seat)||seat!.Player!=player)continue;
                 var target=seat.GetNodeOrNull<Node2D>("AstraRoomMoon");
-                var sprite=seat.GetNodeOrNull<Node2D>("SpineSprite2");
-                if(!Live(target)||!Live(sprite)||target!.GetScript().AsGodotObject() is not Script original||
-                   original.ResourcePath!="res://astra_regent/scripts/astra_moon.gd"||
+                if(!Live(target)||!target!.HasMethod("astra_set_camp_pose")||
                    target.Get("idle_scene").AsString()!="rest_site")return;
-                var derived=ShoreScript();
-                if(derived.GetBaseScript()!=original)return;
                 visit.Choose(player);
-                previous=original;rig=target;reference=sprite;
-                Bind(derived,true);
+                rig=target;
+                rig.Call("astra_set_camp_pose",visit.Pose);
                 return;
             }
         }
@@ -137,7 +107,7 @@ internal static partial class MoonInterface
                 }
                 float dt=Math.Clamp((float)room.GetProcessDeltaTime(),0,.1f);
                 scan-=dt;options-=dt;
-                if(!OwnRig()||!Live(reference)){
+                if(!OwnRig()){
                     if(scan>0)return;
                     Release();
                     FindActor();

@@ -260,7 +260,6 @@ internal static partial class MoonInterface
             if(!dirty&&now<next)return;
             next=now+90;
             if(!Live(bar)){
-                if(FirstUse.Pending&&enabled&&RegentSkin.Active&&NGame.Instance?.MainMenu is {} home&&Live(home)&&home.IsVisibleInTree())FirstUse.Begin(now);
                 bool choosing=false;
                 foreach(var screen in meridianModes){
                     if(Live(screen)&&screen.IsVisibleInTree()){choosing=true;break;}
