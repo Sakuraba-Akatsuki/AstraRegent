@@ -1,16 +1,20 @@
 # Astra 星穹龙姬
 
-[English](README.en.md) · **[下载 0.6.0 四合一手装包](https://github.com/Sakuraba-Akatsuki/AstraRegent/releases/download/v0.6.0/AstraRegent-0.6.0.zip)** · [Steam 创意工坊](https://steamcommunity.com/sharedfiles/filedetails/?id=3854831271) · [两分半视频](https://github.com/Sakuraba-Akatsuki/AstraRegent/releases/download/v0.6.0/AstraRegent-0.6.0-Trailer.mp4) · [更新公告](docs/CHANGELOG-0.6.0.txt) · [源码构建](docs/BUILD.md)
+[English](README.en.md) · **[下载 0.6.1 四合一手装包](https://github.com/Sakuraba-Akatsuki/AstraRegent/releases/download/v0.6.1/AstraRegent-0.6.1.zip)** · [Steam 创意工坊](https://steamcommunity.com/sharedfiles/filedetails/?id=3854831271) · [两分半视频](https://github.com/Sakuraba-Akatsuki/AstraRegent/releases/download/v0.6.0/AstraRegent-0.6.0-Trailer.mp4) · [更新公告](docs/CHANGELOG-0.6.1.txt) · [源码构建](docs/BUILD.md)
 
 《杀戮尖塔 2》储君外观模组，作者 **樱庭晓**。无需前置模组，不改卡牌数值、战斗与奖励规则。选择储君后，试着点一下龙姬手里的星仪。
 
 ![巡星礼装与中英字幕](docs/previews/14-Regent.jpg)
 
-**0.6.0 工坊修订**　已手装首版的玩家请整套更新。营火动作已随主资源包分发。复现本版请配对使用 [v0.6.0-workshop](https://github.com/Sakuraba-Akatsuki/AstraRegent/tree/v0.6.0-workshop) 源码和本页安装包。
+**0.6.1 主菜单修复**　与 RitsuLib 一起使用时，开启「全部角色」即可看到云阶和星球。无需关闭主菜单滚动。按钮较多时保留纵向滚动，普通布局仍为横排。
+
+**星盘选人**　支持 Skin Changer 和扩展名单。超过 8 个可见角色按钮时，点上下箭头或在头像上滚动滚轮即可翻页。
+
+**与 ArkUI 同开**　ArkUI 管理菜单、选人布局、地图、战斗界面和卡框。龙姬保留角色、卡图和单人英配。星穹主题、千问商店场景与对话会暂停。想恢复原设置，请停用 ArkUI 并重启。
 
 ## 0.6.0 · 界面重制
 
-**初次使用默认「仅储君」。** 若要看到视频中的云阶主菜单和五种模式入口，请在主菜单按 **Shift + U** 切换到「全部角色」。也可以打开「设置 → 星穹龙姬 → 界面主题」更改范围。U 控制主题开关，已有偏好会保留。使用 RitsuLib 时若主菜单入口未出现，可尝试关闭它的主菜单滚动选项。
+**初次使用默认「仅储君」。** 若要看到视频中的云阶主菜单和五种模式入口，请在主菜单按 **Shift + U** 切换到「全部角色」。也可以打开「设置 → 星穹龙姬 → 界面主题」更改范围。U 控制主题开关，已有偏好会保留。
 
 - 主菜单、模式入口、选人星盘、局内顶栏、暂停和设置页换新。角色、卡面、卡框可以分开选，地图、商店场景、商人外观、休息场景、战利品和事件可以单独开关。
 - 云龙、星环、日珥构成三幕星空。金圈标记当前位置，青色分段环标记可去的下一站。柔和特效使用静景。
@@ -41,7 +45,7 @@
 
 ## 安装与升级
 
-**工坊订阅和手动安装任选一种。** 已订阅工坊的玩家无需再下载 ZIP。手动安装请下载上方的 `AstraRegent-0.6.0.zip`（672.1 MB）。GitHub 的 *Code → Download ZIP* 只提供源码。
+**工坊订阅和手动安装任选一种。** 已订阅工坊的玩家无需再下载 ZIP。手动安装请下载上方的 `AstraRegent-0.6.1.zip`（672.1 MB）。GitHub 的 *Code → Download ZIP* 只提供源码。
 
 1. 完全退出游戏。升级时先把同名旧模块移出游戏的 `mods` 目录备份。
 2. 解压手装包，将其中 `mods` 下的四个文件夹复制到 `Slay the Spire 2/mods/`，避免多套一层 `mods`。

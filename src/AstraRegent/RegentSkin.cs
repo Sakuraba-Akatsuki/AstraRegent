@@ -162,6 +162,12 @@ internal static class RegentSkin
 #endif
         Watch(tree);
         Callable.From(MountLiveActor).CallDeferred();
+        // A provider may be loaded by the skin picker after SelectCharacter
+        // has fired. Reconnect to the selected button without reselecting it.
+        if(Managed)Callable.From(()=>{
+            if(Active&&NGame.Instance?.MainMenu?.SubmenuStack?.Peek() is NCharacterSelectScreen picker&&
+                picker.IsVisibleInTree())AstralWardrobe.Update(picker);
+        }).CallDeferred();
         if(prior){
             onClaim();
             RoyalCardFrame.RefreshVisible();

@@ -27,7 +27,7 @@ internal static partial class RoyalCardFrame
     static readonly Dictionary<string, Texture2D> Textures = new();
     static SystemFont? _titles, _digits;
     static bool _watching, _failed;
-    static bool Enabled => RegentSkin.Active && AstraSettings.Current.CardFrameStyle == 0;
+    static bool Enabled => RegentSkin.Active && !MoonInterface.ArkUIActive && AstraSettings.Current.CardFrameStyle == 0;
 
     [HarmonyTargetMethods]
     static IEnumerable<MethodBase> Targets()

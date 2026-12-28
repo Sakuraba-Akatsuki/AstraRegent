@@ -147,7 +147,7 @@ internal static partial class MoonInterface
             if(occupied==1&&!hasInvite){
                 Print(c,first+new Vector2(52,74),Zh?"等待队友加入…":"Waiting for teammates…",20,293,Pearl,!Zh,HorizontalAlignment.Left);
             }
-            for(int i=0;i<seats.Count;i++){
+            for(int i=pageStart;i<pageEnd;i++){
                 int n=0;
                 for(int k=0;k<occupied;k++)if(!crew[k].Local&&crew[k].Hero==i)n++;
                 if(n==0)continue;

@@ -1,5 +1,6 @@
 using Godot;
 using HarmonyLib;
+using MegaCrit.Sts2.Core.Modding;
 using MegaCrit.Sts2.Core.Localization;
 using MegaCrit.Sts2.Core.Models.Characters;
 using MegaCrit.Sts2.Core.Nodes.CommonUi;
@@ -33,9 +34,10 @@ internal static partial class MoonInterface
     static ModuleArea restyle;
     static string Prefs=>ProjectSettings.GlobalizePath("user://astra_interface.cfg");
     static long lastSeat;
-    internal static bool SharedFrame(CardModel card)=>RegentSkin.Active&&enabled&&all&&card.Pool?.GetType().Name is
+    internal static bool ArkUIActive { get; private set; }
+    internal static bool SharedFrame(CardModel card)=>ThemeOn&&all&&card.Pool?.GetType().Name is
         "IroncladCardPool" or "SilentCardPool" or "DefectCardPool" or "NecrobinderCardPool" or "FoolCardPool";
-    internal static bool ThemeOn=>RegentSkin.Active&&enabled;
+    internal static bool ThemeOn=>RegentSkin.Active&&enabled&&!ArkUIActive;
     static bool Zh=>LocManager.Instance.Language is "zhs" or "zht";
     static bool TraditionalText=>LocManager.Instance.Language=="zht";
     static bool Live(Node? n)=>n!=null&&GodotObject.IsInstanceValid(n)&&!n.IsQueuedForDeletion()&&n.IsInsideTree();
@@ -47,6 +49,11 @@ internal static partial class MoonInterface
         if(ReferenceEquals(tree,source))return;
         if(tree!=null)Detach();
         tree=source;
+        // Resolve after mod initialization, in either load order. A disabled
+        // Workshop item must not suppress Astra or change saved preferences.
+        ArkUIActive=ModManager.Mods.Any(m=>m.state==ModLoadState.Loaded&&
+            string.Equals(m.manifest?.id,"ArkUI",StringComparison.OrdinalIgnoreCase));
+        if(ArkUIActive)GD.Print("[AstraRegent] ArkUI active. Leaving shared UI and frames to ArkUI.");
         enabled=true;all=false;previousParts=ScenePreferences.Mask;
         try{
             if(System.IO.File.Exists(Prefs)){
@@ -54,14 +61,14 @@ internal static partial class MoonInterface
                 if(values is ["0" or "1","0" or "1"]){enabled=values[0]=="1";all=values[1]=="1";}
             }
         }catch(Exception e){GD.Print("UI56 read preferences: "+e.Message);}
-        if(enabled&&all&&RegentSkin.Active)FrontStills.PrepareArrival();
+        if(ThemeOn&&all)FrontStills.PrepareArrival();
         source.NodeAdded+=Track;
         source.NodeRemoved+=Forget;
         source.Root.TreeExited+=Detach;
         foreach(var node in source.Root.FindChildren("*","Control",true,false))Track(node);
         source.ProcessFrame+=Tick;
         AstraSettings.Applied+=InvalidateParts;
-        GD.Print($"UI56 ready enabled={enabled} all={all}");
+        GD.Print($"UI56 ready enabled={ThemeOn} all={all}");
     }
     static void Detach()
     {
@@ -151,6 +158,7 @@ internal static partial class MoonInterface
     static bool themeSaved=true;
     static void Switch(bool scope)
     {
+        if(ArkUIActive)return;
         if(scope)all=!all;else enabled=!enabled;
         dirty=true;
         try{
@@ -192,7 +200,7 @@ internal static partial class MoonInterface
         }
     }
     static int Phase(){
-        if(!enabled||!RegentSkin.Active)return 0;
+        if(!ThemeOn)return 0;
         if(all)return 3;
         if(Live(bar)&&run!=null)return LocalRegent()?2:0;
         if(LensRegentPage() is {})return 5; if(Live(dread)&&dread!.IsVisibleInTree()&&dread.Lobby is {} lobby){
@@ -222,7 +230,7 @@ internal static partial class MoonInterface
     }
     [HarmonyPrefix,HarmonyPatch(typeof(NGame),nameof(NGame._Input))]
     static void KeyEdge(InputEvent __0){
-        if(!RegentSkin.Active||__0 is not InputEventKey k||k.Keycode!=Key.U||k.Echo)return;
+        if(ArkUIActive||!RegentSkin.Active||__0 is not InputEventKey k||k.Keycode!=Key.U||k.Echo)return;
         if(!k.Pressed){wasDown=false;return;}
         if(tree==null||wasDown)return;
         // Suppress the polling fallback for the whole press, even if the text
@@ -238,7 +246,7 @@ internal static partial class MoonInterface
                 if(AccessTools.Property(typeof(RunManager),"State")?.GetValue(RunManager.Instance) is IRunState currentState)
                     OnRun(present,currentState);
             }
-            bool down=RegentSkin.Active&&Input.IsKeyPressed(Key.U);
+            bool down=!ArkUIActive&&RegentSkin.Active&&Input.IsKeyPressed(Key.U);
             if(down&&!wasDown&&edge==0&&!Editable()&&!Input.IsKeyPressed(Key.Ctrl)&&!Input.IsKeyPressed(Key.Alt)&&!Input.IsKeyPressed(Key.Meta))
                 edge=Input.IsKeyPressed(Key.Shift)?2:1;
             wasDown=down;
@@ -273,10 +281,10 @@ internal static partial class MoonInterface
                     pending.Remove(c);
                     if(!Live(c)||hosts.ContainsKey(c))continue;
                     hosts[c]=new Lease(c);
-                    if(enabled&&c.GetType().Name=="NMainMenu")RoyalCardFrame.WarmMoonMaterials();
+                    if(ThemeOn&&c.GetType().Name=="NMainMenu")RoyalCardFrame.WarmMoonMaterials();
                 }
             }
-            if(enabled&&Live(select)&&select!.IsVisibleInTree()){
+            if(ThemeOn&&Live(select)&&select!.IsVisibleInTree()){
                 long seat=0;
                 foreach(var c in hosts.Keys)if(c is NCharacterSelectButton b&&Live(c)&&select.IsAncestorOf(c)&&b.IsSelected)seat=(long)b.GetInstanceId();
                 if(seat!=lastSeat){

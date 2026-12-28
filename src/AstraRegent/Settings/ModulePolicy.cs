@@ -52,7 +52,7 @@ internal static class ModulePolicy {
             ModuleArea.Characters=>c.CharacterLayer,
             ModuleArea.Presentation=>c.PresentationLayer,
             ModuleArea.Art=>c.CardArtStyle!=CardArtStyles.Vanilla&&ArtPresent,
-            ModuleArea.Frames=>c.CardFrameStyle!=2,
+            ModuleArea.Frames=>!MoonInterface.ArkUIActive&&c.CardFrameStyle!=2,
             ModuleArea.Icons=>c.EnableUiIcons,
             ModuleArea.Theme=>MoonInterface.ThemeOn,
             ModuleArea.Sound=>c.EnableSfx,

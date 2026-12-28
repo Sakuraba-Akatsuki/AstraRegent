@@ -16,7 +16,8 @@ internal static partial class MoonInterface
                 float x=Left+Pitch*(i%2),y=Start+row*StepY;
                 var title=L(slot.Cn,slot.Tw,slot.En);
                 bool On()=>ModulePolicy.Enabled(id);
-                bool Missing()=>id==ModuleArea.Art&&!ModulePolicy.ArtPresent||id==ModuleArea.Text&&!ModulePolicy.TextPresent;
+                bool Missing()=>id==ModuleArea.Art&&!ModulePolicy.ArtPresent||id==ModuleArea.Text&&!ModulePolicy.TextPresent||
+                    ArkUIActive&&id is ModuleArea.Theme or ModuleArea.Frames;
                 bool expandable=id is not (ModuleArea.Icons or ModuleArea.Text);
                 var image=id switch{
                     ModuleArea.Characters=>ResourceLoader.Load<Texture2D>("res://astra_regent/ui/character_icon_regent.png"),
@@ -98,8 +99,8 @@ internal static partial class MoonInterface
                     Word(c,part.Label(lang),new(9,124),20,s.X-69,hot?Straw:light?Snow:Dusk);
                     Toggle(c,new(s.X-31,124),on,scale:.61f);
                 });
-                LinkToggle(b,On);
-                b.TooltipText=part.Help(lang);
+                LinkToggle(b,On,()=>ArkUIActive);
+                b.TooltipText=ArkUIActive?SummaryOf(ModuleArea.Theme,lang):part.Help(lang);
             }
         }
         void Setting(Control root, string title,string note,float y,float space,bool last=false,Func<string>? subtitle=null){

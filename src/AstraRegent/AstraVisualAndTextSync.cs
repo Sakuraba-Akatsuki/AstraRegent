@@ -38,7 +38,7 @@ public static class AstraVisualAndTextSync
     }
     public static void ApplyCardFrame()
     {
-        if(!RegentSkin.Active)return;
+        if(!RegentSkin.Active||MoonInterface.ArkUIActive)return;
         int wanted = AstraSettings.Current.CardFrameStyle; // 2 = vanilla
         try
         {

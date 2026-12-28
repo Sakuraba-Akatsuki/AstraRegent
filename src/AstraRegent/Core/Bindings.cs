@@ -91,10 +91,9 @@ internal static partial class MoonInterface
             case "NMainMenuContinueButton":case "NMainMenuTextButton":MenuChoice(skin);break;
             case "NSubmenuButton":Voyage(skin);break;
             case "NBlitzScreen":case "NCustomRunScreen":case "NDailyRunScreen":case "NCharacterSelectScreen":
-                // Leave the selection stage, draggable chooser and skin preview in
-                // their native layout. Our full-screen optics otherwise cover them.
-                if(!RegentSkin.Managed||n is not MegaCrit.Sts2.Core.Nodes.Screens.CharacterSelect.NCharacterSelectScreen)
-                    InstallLens(skin,false);
+                // The lens keeps the original buttons, picker and lobby. It
+                // handles scrolling rosters and the skin selector in place.
+                InstallLens(skin,false);
                 break;
             case "NDreadScreen":InstallLens(skin,true);break;
             case "NCharacterSelectButton":if(!LensParent(n))Cameo(skin);break;

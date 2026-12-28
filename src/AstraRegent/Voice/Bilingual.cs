@@ -108,7 +108,10 @@ internal static partial class VoiceSystem {
             line.Position=new Vector2(MathF.Round((size.X-line.Size.X)*.5f),MathF.Round(bottom-line.Size.Y));
             return line.Position.Y;
         }
-        float y=Place(englishCaption!,englishFont!,line.English,26,22,true,size.Y*(combat?.690f:.966f));
+        // ArkUI puts the character portraits across the bottom of its page.
+        bool arkRow=!combat&&MoonInterface.ArkUIActive&&Live(picker)&&
+            picker!.IsVisibleInTree()&&picker.HasNode("ArkStageFrame");
+        float y=Place(englishCaption!,englishFont!,line.English,26,22,true,size.Y*(combat?.690f:arkRow?.775f:.966f));
         Place(caption!,captionFont!,line.Caption,32,27,false,y-scale*1.5f);
         caption!.AddThemeColorOverride("font_color",new Color(line.Scene=="shop"&&line.Actor=="Astra"?"eedcff":"fff0ce"));
     }

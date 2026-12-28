@@ -23,6 +23,7 @@ internal static partial class MoonInterface
         var prefs=AstraSettings.Current;
         string L(string cn,string tw,string en)=>lang switch{"zhs"=>cn,"zht"=>tw,_=>en};
         return feature switch{
+            ModuleArea.Theme or ModuleArea.Frames when ArkUIActive=>L("由 ArkUI 管理","由 ArkUI 管理","Managed by ArkUI"),
             ModuleArea.Characters when !prefs.CharacterLayer||!prefs.EnableCombatModel=>L("原版储君","原版儲君","Regent"),
             ModuleArea.Characters=>prefs.CombatModelStyle==1?L("月辉王座 HD","月輝王座 HD","Moon Throne HD"):L("工坊经典","工坊經典","Classic"),
             ModuleArea.Presentation=>(prefs.FxTier switch{0=>L("柔和","柔和","Soft"),2=>L("华丽","華麗","Radiant"),_=>L("标准","標準","Standard")})+

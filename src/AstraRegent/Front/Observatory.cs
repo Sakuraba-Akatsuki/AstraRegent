@@ -13,7 +13,10 @@ internal static partial class MoonInterface
     static void Menu(Lease owner){
         if(owner.Host is not MegaCrit.Sts2.Core.Nodes.Screens.MainMenu.NMainMenu menu||
            menu.GetNodeOrNull<Control>("MainMenuBg") is not {} bg||
-           menu.GetNodeOrNull<VBoxContainer>("MainMenuTextButtons") is not {} list)return;
+           menu.GetNodeOrNull<Control>("MainMenuTextButtons") is not {} list)return;
+        // RitsuLib retains the game's real buttons in a Control at the same
+        // path. Do not take over unrelated menu implementations.
+        if(list is not VBoxContainer && list.GetType().FullName!="STS2RitsuLib.Ui.MainMenu.NMainMenuScroller")return;
         var entry=new Arrival(owner,menu,bg,list);
         owner.Retain(entry.Detach);
         entry.Mount();

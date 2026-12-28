@@ -1,16 +1,20 @@
 # Astra · Regent skin for Slay the Spire 2
 
-[简体中文](README.md) · **[Download v0.6.0 for Windows](https://github.com/Sakuraba-Akatsuki/AstraRegent/releases/download/v0.6.0/AstraRegent-0.6.0.zip)** · [Steam Workshop](https://steamcommunity.com/sharedfiles/filedetails/?id=3854831271) · [Watch the trailer](https://github.com/Sakuraba-Akatsuki/AstraRegent/releases/download/v0.6.0/AstraRegent-0.6.0-Trailer.mp4) · [Release notes](docs/CHANGELOG-0.6.0.txt) · [Build from source](docs/BUILD.md)
+[简体中文](README.md) · **[Download v0.6.1 for Windows](https://github.com/Sakuraba-Akatsuki/AstraRegent/releases/download/v0.6.1/AstraRegent-0.6.1.zip)** · [Steam Workshop](https://steamcommunity.com/sharedfiles/filedetails/?id=3854831271) · [Watch the trailer](https://github.com/Sakuraba-Akatsuki/AstraRegent/releases/download/v0.6.0/AstraRegent-0.6.0-Trailer.mp4) · [Release notes](docs/CHANGELOG-0.6.1.txt) · [Build from source](docs/BUILD.md)
 
 A cosmetic overhaul of the Regent by **樱庭晓 (Sakuraba-Akatsuki)**. No required mods. Cards, combat rules and rewards are unchanged. Pick the Regent and tap the astrolabe in Astra's hand.
 
 ![Astra's interactive portrait and bilingual captions](docs/previews/14-Regent.jpg)
 
-**0.6.0 Workshop revision**  Update all four folders if you installed the initial build. The camp animation is now part of the main resource pack. Use the [v0.6.0-workshop source](https://github.com/Sakuraba-Akatsuki/AstraRegent/tree/v0.6.0-workshop) to reproduce this download.
+**0.6.1 main menu fix**  The sky and ringed planet now appear with RitsuLib menu scrolling enabled. Choose All characters. Short menus use the horizontal row and long menus keep the scrollable list.
+
+**Astrolabe**  Supports Skin Changer and extended rosters. For more than eight visible character buttons, use the arrows or scroll over a portrait to change pages.
+
+**Using ArkUI**  ArkUI handles menus, character selection layout, maps, combat HUD and card frames. Astra keeps her character visuals, card artwork and solo voice. Her interface and Qwen shop conversations are paused. Disable ArkUI and restart to restore the previous theme.
 
 ## 0.6.0 · A new interface
 
-**The default is Regent only.** Press **Shift + U** to switch to All characters for the cloud stairway and five mode entrances in the trailer. You can also choose the scope in the interface theme settings. U toggles the theme. Existing preferences are kept. If RitsuLib's main menu scrolling takes over the title screen, try turning off that option.
+**The default is Regent only.** Press **Shift + U** to switch to All characters for the cloud stairway and five mode entrances in the trailer. You can also choose the scope in the interface theme settings. U toggles the theme. Existing preferences are kept.
 
 - A new main menu, character selector, HUD, pause and settings screens. Mix character models, card art and frames. Toggle the map, shop, merchant, campsite, loot and event themes individually.
 - Each act has its own sky. Gold marks the current room and teal marks reachable exits. Choose the soft effects preset for still scenery.
@@ -41,7 +45,7 @@ Choose Classic, Moon Throne HD or the original Regent as your combat model. Pick
 
 ## Install
 
-Subscribe on Steam Workshop or download `AstraRegent-0.6.0.zip` above (672.1 MB). The GitHub *Code → Download ZIP* archive contains source files only.
+Subscribe on Steam Workshop or download `AstraRegent-0.6.1.zip` above (672.1 MB). The GitHub *Code → Download ZIP* archive contains source files only.
 
 1. Quit the game. Move any old Astra folders outside the game’s `mods` directory for safekeeping.
 2. Extract the download and copy the four folders inside `mods` to `Slay the Spire 2/mods/`. Check that you have `mods/AstraRegent/AstraRegent.json`.

@@ -256,6 +256,7 @@ internal sealed class OutfitView
 
     readonly MeridianSlot meridian=new();
     bool starPanel, lastTheme;
+    bool PopupWardrobe=>MoonInterface.ThemeOn||MoonInterface.ArkUIActive;
     void CheckSelection()
     {
         if(disposed)return;
@@ -278,17 +279,18 @@ internal sealed class OutfitView
     {
         if(!selected||blockInput||!MatchesSelection())return;
         SetZoom(false);
-        if(compact)partyOpen=!partyOpen; else if(MoonInterface.ThemeOn)starPanel=!starPanel;
+        if(compact)partyOpen=!partyOpen; else if(PopupWardrobe)starPanel=!starPanel;
         else{
             var cfg=AstraSettings.Current;
             cfg.HideSelectControls=!cfg.HideSelectControls;
             AstraSettings.Save();
         }
-        reveal.ReleaseFocus(); if(MoonInterface.ThemeOn){Sync();return;}
+        reveal.ReleaseFocus(); if(PopupWardrobe){Sync();return;}
         Layout();
     }
     void Advance(int section,int dir)
     {
+        if(section==2&&MoonInterface.ArkUIActive)return;
         if(!selected||disposed||blockInput||!root.IsVisibleInTree()||!MatchesSelection())return;
         var cfg=AstraSettings.Current;
         if(section==0){
@@ -327,7 +329,7 @@ internal sealed class OutfitView
         if(disposed||!selected||!Live(root))return;
         var cfg=AstraSettings.Current;
         bool zh=Zh;
-        if(MoonInterface.ThemeOn && !starPanel && !partyOpen && remote?.Visible!=true){Layout();return;} SetupCard(); speed.Refresh();
+        if(PopupWardrobe && !starPanel && !partyOpen && remote?.Visible!=true){Layout();return;} SetupCard(); speed.Refresh();
         title.Text=zh?"外观搭配":"Appearance";
         string[] captions=zh?["模型","卡面","卡框"]:["Model","Art","Frame"];
         var choice=CardArtStyles.Lookup(cfg.CardArtStyle);
@@ -336,12 +338,13 @@ internal sealed class OutfitView
         string[] borders=zh?["星夜靛蓝","月白星银","储君原版"]:["Midnight Indigo","Moon Silver","Original"];
         bool artAvailable=ResourceLoader.Exists("res://astra_regent_cards/seven_stars.png");
         string[] texts=[names[character],artAvailable?(zh?choice.Zh:choice.En):(zh?"未装卡面包":"No art pack"),borders[cfg.CardFrameStyle]];
+        if(MoonInterface.ArkUIActive)texts[2]="ArkUI";
         for(int i=0;i<3;i++){
             tags[i].Text=captions[i];
             tags[i].AddThemeFontSizeOverride("font_size",zh?25:21);
             Button v=picks[i];v.Text=texts[i];
             v.AddThemeFontSizeOverride("font_size",zh?(i==1?23:25):20);
-            v.Disabled=i==1&&!artAvailable;
+            v.Disabled=i==1&&!artAvailable||i==2&&MoonInterface.ArkUIActive;
             v.TooltipText=i==1&&!artAvailable?(zh?"安装卡面包后可切换":"Install the card art pack to enable this option"):"";
             arrows[i,0].Disabled=v.Disabled;arrows[i,1].Disabled=v.Disabled;
         }
@@ -428,7 +431,9 @@ internal sealed class OutfitView
         float top=backdrop!=null?backdrop.GlobalPosition.Y:321f;
         if(top<230||top>vp.Y*.6f)top=321f+(vp.Y-1080f)*.5f;
         root.Position=new Vector2(left,Math.Max(14f,top-266f));
-        bool expanded=compact?partyOpen:MoonInterface.ThemeOn?starPanel:!AstraSettings.Current.HideSelectControls;
+        bool expanded=compact?partyOpen:PopupWardrobe?starPanel:!AstraSettings.Current.HideSelectControls;
+        bool ark=MoonInterface.ArkUIActive&&!compact&&parent.HasNode("ArkStageFrame");
+        if(ark&&expanded)root.Position=new Vector2(Math.Max(20,(vp.X-700)*.5f),Math.Max(14,(vp.Y-360)*.5f));
         panel.Visible=expanded;
         reveal.Visible=true;
         float shift=0;
@@ -443,6 +448,7 @@ internal sealed class OutfitView
             reveal.Text=expanded?(Zh?"收起外观":"Close panel"):(Zh?"外观搭配":"Appearance");
         }else{
             reveal.Position=expanded?new Vector2(295,10):new Vector2(MoonInterface.ThemeOn?50:0,(MoonInterface.ThemeOn?top+423:top-68)-root.Position.Y);
+            if(ark&&!expanded)reveal.Position=new Vector2(Math.Max(235,vp.X*.15f),vp.Y-331)-root.Position;
             reveal.Size=expanded?new Vector2(105,43):new Vector2(Zh?197:220,54);
             reveal.Text=expanded?(Zh?"隐藏":"Hide"):(Zh?"外观与调速":"Show controls");
         }
@@ -452,9 +458,10 @@ internal sealed class OutfitView
         // Stay below the information / expanded preview. The same space is
         // reserved for the outfit toggle when a party lobby is shown.
         float lower=Math.Max(top+402,backdrop?.GetGlobalRect().End.Y??top+402)+14;
-        speed.FitToWardrobe(!compact && (MoonInterface.ThemeOn || parent.GetNodeOrNull<Control>("AscensionPanel")?.IsVisibleInTree()==true)); speed.Root.Position=new Vector2(-shift,lower-root.Position.Y);
+        if(ark)lower=root.Position.Y+256;
+        speed.FitToWardrobe(!compact && (PopupWardrobe || parent.GetNodeOrNull<Control>("AscensionPanel")?.IsVisibleInTree()==true)); speed.Root.Position=new Vector2(-shift,lower-root.Position.Y);
         speed.Root.Visible=expanded && !compact && lower+speed.Root.Size.Y<=vp.Y-158;
-        decor.Visible=expanded&&!compact&&!zoomed&&!MoonInterface.ThemeOn;
+        decor.Visible=expanded&&!compact&&!zoomed&&!PopupWardrobe;
         decor.Position=new Vector2(.0f,top-root.Position.Y);
         decor.Size=new Vector2(700,backdrop?.Size.Y??402f);
         decor.QueueRedraw();

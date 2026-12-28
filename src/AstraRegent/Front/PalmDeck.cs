@@ -30,7 +30,7 @@ internal static partial class MoonInterface
         readonly SceneTree clock;
         readonly Control surface;
         readonly NMainMenu menu;
-        readonly VBoxContainer list;
+        readonly Control list;
         readonly SubViewport lens;
         readonly TextureRect picture;
         readonly Control rays;
@@ -98,7 +98,7 @@ internal static partial class MoonInterface
             return maker.Commit();
         }
 
-        public PalmDeck(Lease lease,Control bg,VBoxContainer buttons)
+        public PalmDeck(Lease lease,Control bg,Control buttons)
         {
             owner=lease;menu=(NMainMenu)lease.Host;clock=tree!;surface=bg;list=buttons;
             lens=new SubViewport{Name="AstraPalmStudio",Size=new(Width,Height),OwnWorld3D=true,
@@ -183,7 +183,7 @@ internal static partial class MoonInterface
                 foreach(var slot in slots)if(slot.Phase<=0)slot.Body.Hide();
                 if(!displayed)lens.RenderTargetUpdateMode=SubViewport.UpdateMode.Disabled;
             }
-            if(!surface.IsVisibleInTree()||!list.IsVisibleInTree()||menu.SubmenuStack?.SubmenusOpen==true){
+            if(!surface.IsVisibleInTree()||!list.IsVisibleInTree()||list.ClipContents&&list is not VBoxContainer||menu.SubmenuStack?.SubmenusOpen==true){
                 Shut();return;
             }
             bool pad=NControllerManager.Instance?.IsUsingDirectionalNavigation==true;
@@ -331,7 +331,7 @@ internal static partial class MoonInterface
             }
             """;
     }
-    static void DealFromMenu(Lease owner,Control surface,VBoxContainer list){
+    static void DealFromMenu(Lease owner,Control surface,Control list){
         var studio=new PalmDeck(owner,surface,list);
         owner.Retain(studio.Detach);
     }

@@ -21,7 +21,7 @@ internal static partial class MoonInterface
         readonly Lease lease;
         readonly NMainMenu main;
         readonly Control bg;
-        readonly VBoxContainer list;
+        readonly Control list;
         readonly SceneTree source;
         Control stage=null!,line=null!,mast=null!;
         TextureRect still=null!;
@@ -36,7 +36,7 @@ internal static partial class MoonInterface
         ImageTexture? mark;
         float t,progress;
         const float seconds=3;
-        public Arrival(Lease skin,NMainMenu menu,Control background,VBoxContainer holder){
+        public Arrival(Lease skin,NMainMenu menu,Control background,Control holder){
             lease=skin;main=menu;bg=background;list=holder;source=tree!;
         }
         public void Mount(){

@@ -16,6 +16,7 @@ internal static partial class MoonInterface
             public CanvasItem? Slot;
             public bool LabelVisible;
             public Vector2 HintPos,Size,Scale,Pos;
+            public Vector2 RailPosition,RailScale;
             public NodePath Left=null!,Right=null!;
             public float Light,Weight=1;
             public Vector2 Center;
@@ -30,14 +31,19 @@ internal static partial class MoonInterface
         Cell? selected;
         Vector2 lastSize;
         float railY;
+        // The external scroller manages clipping, wheel input and which
+        // rows can receive a click when the list no longer fits.
+        bool Scrolling=>list is not VBoxContainer && list.ClipContents;
+        Vector2 lastOrigin;
         void Dirty()=>needsSort=true;
         void Sorted(){
             if(!detached&&!arranging&&lease.Active&&Live(list)&&Live(stage))Arrange();
         }
         void BindRows(){
+            if(Scrolling)return;
             bound=true;
             list.ChildOrderChanged+=Dirty;
-            list.SortChildren+=Sorted;
+            if(list is VBoxContainer box)box.SortChildren+=Sorted;
             CaptureRows();Arrange();
         }
         void CaptureRows(){
@@ -75,16 +81,21 @@ internal static partial class MoonInterface
             b.FocusNeighborLeft=row.Left;b.FocusNeighborRight=row.Right;
             if(GodotObject.IsInstanceValid(row.Text))row.Text!.Visible=row.LabelVisible;
             if(GodotObject.IsInstanceValid(row.Hint))row.Hint!.Position=row.HintPos;
-            b.Size=row.Size;b.Scale=row.Scale;b.Position=row.Pos;
+            if(list is VBoxContainer)b.Size=row.Size;
+            // A resize may have already placed the row back in its native
+            // column. Never overwrite a newer position owned by the scroller.
+            if(list is VBoxContainer||b.Scale.IsEqualApprox(row.RailScale))b.Scale=row.Scale;
+            if(list is VBoxContainer||b.Position.IsEqualApprox(row.RailPosition))b.Position=row.Pos;
         }
         void ClearRows(){
             if(!bound)return;bound=false;
             if(GodotObject.IsInstanceValid(list)){
-                list.ChildOrderChanged-=Dirty;list.SortChildren-=Sorted;
+                list.ChildOrderChanged-=Dirty;
+                if(list is VBoxContainer box)box.SortChildren-=Sorted;
             }
             foreach(var row in all)Restore(row);
-            all.Clear();shown.Clear();selected=null;
-            if(Live(list))list.QueueSort();
+            all.Clear();shown.Clear();selected=null;xLight=-1;
+            if(list is VBoxContainer container && Live(container))container.QueueSort();
         }
         void Arrange(){
             if(arranging||detached||!Live(stage)||!Live(list))return;
@@ -102,14 +113,18 @@ internal static partial class MoonInterface
                 float x=(lastSize.X-width)*.5f;
                 railY=Mathf.Round(lastSize.Y-155*h);
                 var toLocal=list.GetGlobalTransformWithCanvas().AffineInverse()*stage.GetGlobalTransformWithCanvas();
+                lastOrigin=list.GlobalPosition;
                 for(int i=0;i<count;i++){
                     var a=shown[i];var b=a.Item;
                     a.Center=new Vector2(Mathf.Round(x+span*(i+.5f)),railY+47*h);
                     var size=new Vector2(Math.Min(span-5,285*h),108*h);
-                    var desired=b.GetCombinedMinimumSize().Max(size);
+                    // The scroller uses the unscaled item size to decide if
+                    // another row fits. Preserve its measured height.
+                    var desired=list is VBoxContainer?b.GetCombinedMinimumSize().Max(size):b.Size.Max(Vector2.One);
                     var scale=size/desired;
                     var where=toLocal*(a.Center-size*.5f);
                     var pos=where-b.PivotOffset*(Vector2.One-scale);
+                    a.RailPosition=pos;a.RailScale=scale;
                     if(!b.Size.IsEqualApprox(desired))b.Size=desired;
                     if(!b.Scale.IsEqualApprox(scale))b.Scale=scale;
                     if(!b.Position.IsEqualApprox(pos))b.Position=pos;
@@ -126,7 +141,24 @@ internal static partial class MoonInterface
             }finally{arranging=false;}
         }
         void UpdateRail(float dt,bool force){
+            if(Scrolling){
+                if(bound){ClearRows();line.QueueRedraw();}
+                ready=true;
+                return;
+            }
+            if(!bound)BindRows();
             if(needsSort){CaptureRows();force=true;}
+            if(list is not VBoxContainer){
+                // This host has no SortChildren signal. Reapply only after
+                // a native reflow, not once per frame.
+                if(!lastOrigin.IsEqualApprox(list.GlobalPosition))force=true;
+                foreach(var a in shown){
+                    if(!Live(a.Item))continue;
+                    if(!a.Item.Position.IsEqualApprox(a.RailPosition)||!a.Item.Scale.IsEqualApprox(a.RailScale)){
+                        force=true;break;
+                    }
+                }
+            }
             if(force||shown.Count==0||lastSize!=stage.Size)Arrange();
             var over=TitleCursor(main);
             Cell? hot=null,first=null;
@@ -163,7 +195,15 @@ internal static partial class MoonInterface
             }
         }
         void DrawBase(Control c,Vector2 s){
-            if(submerged||detached||shown.Count==0)return;
+            if(submerged||detached||!Live(list))return;
+            if(Scrolling){
+                var local=c.GetGlobalTransformWithCanvas().AffineInverse()*list.GetGlobalTransformWithCanvas();
+                var area=(local*new Rect2(Vector2.Zero,list.Size)).Grow(14);
+                c.DrawRect(area,Col("080f26ad"));
+                c.DrawRect(area,Col("e4c79169"),false,1.5f);
+                return;
+            }
+            if(shown.Count==0)return;
             float k=s.Y/1080;
             float y=railY;
             // A soft foundation of night behind text and a sharp horizon.

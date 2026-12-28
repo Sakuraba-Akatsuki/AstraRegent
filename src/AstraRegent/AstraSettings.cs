@@ -280,6 +280,9 @@ public static class AstraSettings
     public static Godot.Collections.Dictionary ToGodotDict()
     {
         var c = Current;
+        // ArkUI owns the live counters and health bars. Keep the player's
+        // saved choices intact for the next launch without it.
+        bool ownHud = !MoonInterface.ArkUIActive;
         return new Godot.Collections.Dictionary
         {
             ["enable_combat_model"] = c.CharacterLayer && c.EnableCombatModel,
@@ -294,14 +297,14 @@ public static class AstraSettings
             ["kill_show_speed_pct"] = c.KillShowSpeedPct,
             ["kill_show_report_seconds"] = c.KillShowReportSeconds,
             ["enable_death_show"] = c.PresentationLayer && c.EnableDeathShow,
-            ["enable_energy_orb"] = c.EnableEnergyOrb,
-            ["enable_star_counter"] = c.EnableStarCounter,
+            ["enable_energy_orb"] = ownHud && c.EnableEnergyOrb,
+            ["enable_star_counter"] = ownHud && c.EnableStarCounter,
             ["enable_ui_drag_zoom"] = c.EnableUiDragZoom,
-            ["card_frame_style"] = c.CardFrameStyle,
+            ["card_frame_style"] = ownHud ? c.CardFrameStyle : 2,
             ["enable_char_select"] = c.CharacterLayer && c.EnableCharSelect,
             ["enable_rest_site"] = c.CharacterLayer && c.EnableRestSite,
             ["enable_merchant"] = c.CharacterLayer && c.EnableMerchant,
-            ["enable_ui_icons"] = c.EnableUiIcons,
+            ["enable_ui_icons"] = ownHud && c.EnableUiIcons,
             ["enable_sfx"] = c.EnableSfx,
             ["sfx_volume"] = c.SfxVolume,
             ["enable_custom_text"] = c.EnableCustomText,

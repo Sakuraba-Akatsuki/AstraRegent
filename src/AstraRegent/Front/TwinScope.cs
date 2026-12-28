@@ -180,6 +180,7 @@ internal static partial class MoonInterface
         void Leave(){
             SyncLiveScene(false);
             DisconnectCrew();
+            ReleaseRoster();
             Restore();
             if(GodotObject.IsInstanceValid(player)){player!.Hide();player.Stop();}
             if(GodotObject.IsInstanceValid(world)){world!.Hide();world.QueueFree();}
@@ -199,15 +200,141 @@ internal static partial class MoonInterface
         int WorldMode(){
             return abyss?4:custom?5:daily?2:blitz?3:1;
         }
+        // Eight positions fit on one arc. Always keep the game's own controls,
+        // icons, lock checks and focus chain. Paging changes presentation only.
+        const int ArcCapacity=8;
+        int pageStart,pageEnd,pageCount,pageSize,pageIndex;
+        bool rosterDirty;
+        string previousChoice="";
+        readonly List<NCharacterSelectButton> watchedSeats=new();
+        readonly List<Control> viewports=new();
+        readonly List<Control> pageKeys=new();
+        readonly List<Control> oldArrows=new();
+        Viewport? focusSource;
+        readonly List<(Control widget,Vector2 from,Vector2 to)> skinWidgets=new();
+        bool OnPage(int i)=>i>=pageStart&&i<pageEnd;
+        void RosterChanged()=>rosterDirty=true;
+        void PageTo(int index){
+            pageIndex=(index+pageCount)%pageCount;
+            pageStart=pageIndex*pageSize;
+            pageEnd=Math.Min(pageStart+pageSize,seats.Count);
+            world!.SetMeta("lens_page",pageIndex);
+            hand!.QueueRedraw();
+        }
+        void ShowSeat(int i){
+            if(i>=0&&!OnPage(i))PageTo(i/pageSize);
+        }
+        void RosterFocus(Control focus){
+            if(!ready||stopped||!Live(world)||!world!.IsVisibleInTree())return;
+            if(focus is NCharacterSelectButton b)ShowSeat(seats.IndexOf(b));
+        }
+        void Wheel(InputEvent e){
+            if(!ready||stopped||pageCount<2||!Live(world)||!world!.IsVisibleInTree())return;
+            if(e is not InputEventMouseButton {Pressed:true} press)return;
+            if(press.ButtonIndex is not (MouseButton.WheelUp or MouseButton.WheelDown))return;
+            PageTo(pageIndex+(press.ButtonIndex==MouseButton.WheelDown?1:-1));
+            page.GetViewport().SetInputAsHandled();
+        }
+        void AddKey(int step){
+            var key=Layer(world!,step<0?"AstraPreviousArc":"AstraNextArc",new Control(),false);
+            key.MouseFilter=Control.MouseFilterEnum.Stop;
+            key.MouseDefaultCursorShape=Control.CursorShape.PointingHand;
+            key.Size=new(72,62);
+            key.TooltipText=step<0?(Zh?"上一页":"Previous page"):(Zh?"下一页":"Next page");
+            key.Draw+=()=>{
+                var at=key.Size*.5f;
+                var tone=new Rect2(Vector2.Zero,key.Size).HasPoint(key.GetLocalMousePosition())?Bright:Gold;
+                key.DrawCircle(at,24,Col("0a102ae8"));
+                key.DrawArc(at,24,0,Mathf.Tau,48,tone,1.8f,true);
+                key.DrawPolyline([at+new Vector2(-10,-4*step),at+new Vector2(0,5*step),at+new Vector2(10,-4*step)],tone,3,true);
+            };
+            key.MouseEntered+=key.QueueRedraw;key.MouseExited+=key.QueueRedraw;
+            key.GuiInput+=e=>{
+                if(!ready||stopped||!Live(key))return;
+                if(e is InputEventMouseButton {Pressed:true,ButtonIndex:MouseButton.Left}){
+                    PageTo(pageIndex+step);key.AcceptEvent();
+                }else Wheel(e);
+            };
+            pageKeys.Add(key);
+        }
+        void BindRoster(){
+            rosterDirty=false;previousChoice="";
+            pageCount=(seats.Count+ArcCapacity-1)/ArcCapacity;
+            pageSize=(seats.Count+pageCount-1)/pageCount;
+            PageTo(0);
+            row!.ChildOrderChanged+=RosterChanged;
+            foreach(var b in row.GetChildren().OfType<NCharacterSelectButton>()){
+                watchedSeats.Add(b);
+                b.VisibilityChanged+=RosterChanged;
+                if(pageCount>1)b.GuiInput+=Wheel;
+            }
+            for(Node? n=row;n!=null&&n!=page;n=n.GetParent()){
+                if(n is not Control clip)continue;
+                if(clip.ClipContents){viewports.Add(clip);clip.ClipContents=false;}
+                LetPass(clip);
+            }
+            if(pageCount>1){
+                AddKey(-1);AddKey(1);
+                focusSource=page.GetViewport();
+                focusSource.GuiFocusChanged+=RosterFocus;
+            }
+            foreach(var node in page.FindChildren("*","",true,false).OfType<Control>()){
+                if(node.Name.ToString() is "RitsuScrollLeft" or "RitsuScrollRight"){
+                    oldArrows.Add(node);LetPass(node);Mute(node);
+                }
+            }
+            // The three default anchors collide with the dial and starting
+            // relic. The provider still owns dragged positions and persistence.
+            OffsetWidget("STS2SkinSelector",new(333,265),new(772,22));
+            OffsetWidget("STS2CharacterSkinMergeControl",new(156,796),new(772,76));
+            OffsetWidget("STS2CharacterSkinBundleControl",new(141,850),new(1008,76));
+        }
+        void OffsetWidget(string name,Vector2 anchor,Vector2 destination){
+            if(Ctrl(name) is not {} widget||(widget.Position-origin-anchor).Length()>16)return;
+            var to=origin+destination;
+            skinWidgets.Add((widget,widget.Position,to));
+            widget.Position=to;
+        }
+        void UpdateRoster(){
+            if(pageCount>1){
+                pageKeys[0].Position=origin+new Vector2(28,99);
+                pageKeys[1].Position=origin+new Vector2(28,798);
+            }
+            foreach(var clip in viewports)if(Live(clip)&&clip.ClipContents)clip.ClipContents=false;
+            foreach(var a in oldArrows)if(Live(a)){Mute(a);LetPass(a);}
+        }
+        void ReleaseRoster(){
+            if(pageCount>0&&GodotObject.IsInstanceValid(row))row!.ChildOrderChanged-=RosterChanged;
+            foreach(var b in watchedSeats){
+                if(!GodotObject.IsInstanceValid(b))continue;
+                b.VisibilityChanged-=RosterChanged;
+                if(pageCount>1)b.GuiInput-=Wheel;
+            }
+            if(GodotObject.IsInstanceValid(focusSource))focusSource!.GuiFocusChanged-=RosterFocus;
+            focusSource=null;
+            foreach(var (widget,from,to) in skinWidgets)
+                if(Live(widget)&&widget.Position.IsEqualApprox(to))widget.Position=from;
+            skinWidgets.Clear();
+            foreach(var clip in viewports)if(Live(clip))clip.ClipContents=true;
+            pageKeys.Clear();viewports.Clear();watchedSeats.Clear();oldArrows.Clear();
+            pageCount=0;rosterDirty=false;
+        }
         bool ReadRoster(){
             if(daily){scene=Ctrl("ChallengeContainer");return scene!=null&&Ctrl("Leaderboards")!=null;}
             row=Ctrl(custom?"LeftContainer/CharSelectButtons/ButtonContainer":"CharSelectButtons/ButtonContainer");
             scene=Ctrl(abyss?"SubViewportContainer":custom?"LeftContainer":"AnimatedBg");
             info=Ctrl("InfoPanel");
-            if(row is not HBoxContainer||scene==null||!row.IsVisibleInTree()||(!abyss&&!custom&&info==null))return false;
+            // Some scroll hosts insert another level around ButtonContainer.
+            if(!Live(row)||!row!.GetChildren().Any(x=>x is NCharacterSelectButton)){
+                var holder=Ctrl(custom?"LeftContainer/CharSelectButtons":"CharSelectButtons");
+                row=(holder??page).FindChildren("*","",true,false).OfType<NCharacterSelectButton>()
+                    .Where(b=>b.IsVisibleInTree()).GroupBy(b=>b.GetParent()).OrderByDescending(g=>g.Count())
+                    .FirstOrDefault()?.Key as Control;
+            }
+            if(row==null||scene==null||!row.IsVisibleInTree()||(!abyss&&!custom&&info==null))return false;
             seats.Clear();
             foreach(var n in row.GetChildren())if(n is NCharacterSelectButton b&&b.IsVisibleInTree())seats.Add(b);
-            return seats.Count>=2&&seats.Count<=8;
+            return seats.Count>=1;
         }
         bool ActivePage(){
             if(!Live(page)||!page.IsVisibleInTree()||page.Size.X<1300||page.Size.Y<920)return false;
@@ -263,6 +390,7 @@ internal static partial class MoonInterface
             if(multiplayer)pose=pose with {Center=RoomHome,K=RoomScale};
             epoch=Time.GetTicksUsec();
             if(!daily){
+                BindRoster();
                 LetPass(row);
                 LetPass(row!.GetParent() as Control);
             }
@@ -283,7 +411,7 @@ internal static partial class MoonInterface
                 Setup();if(!ready)return;
             }
             if(daily){AdvanceBoard();return;}
-            if(multiplayer!=HasParty()||!Live(row)||!Live(scene)||!Live(world)||!row!.IsVisibleInTree()||mode!=WorldMode()
+            if(rosterDirty||multiplayer!=HasParty()||!Live(row)||!Live(scene)||!Live(world)||!row!.IsVisibleInTree()||mode!=WorldMode()
                 ||seats.Any(b=>!Live(b)||!b.IsVisibleInTree()||b.GetParent()!=row)){
                 Leave();return;
             }
@@ -303,7 +431,9 @@ internal static partial class MoonInterface
                 if(!locked&&!selected.IsRandom&&id!=here?.Id.Entry){Leave();return;}
                 choice=locked?"LOCKED":id;
                 var who=selected.GetInstanceId();
-                if(written!=who){
+                if(written!=who||previousChoice!=choice){
+                    previousChoice=choice;
+                    ShowSeat(idx);
                     int sign=Array.IndexOf(Starsigns,choice);
                     if(sign<0)sign=6;
                     Begin(who,sign);
@@ -311,6 +441,7 @@ internal static partial class MoonInterface
             }else if(written!=0){
                 written=0;
             }
+            UpdateRoster();
             SyncLiveScene(selected!=null&&choice=="REGENT");
             Advance(idx);
             Layout(idx);

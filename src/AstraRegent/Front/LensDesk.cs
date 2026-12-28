@@ -7,7 +7,9 @@ internal static partial class MoonInterface
         // Name length and the wardrobe affordance only. The art follows the same route for every hero.
         bool astraInfo=>target==2&&!abyss&&!blitz&&!custom&&AstraSettings.Current.CharacterLayer&&AstraSettings.Current.EnableCharSelect;
         Vector2 Seat(int i){
-            var n=seats.Count;
+            if(!OnPage(i))return new Vector2(-4096,-4096);
+            var n=pageEnd-pageStart;
+            i-=pageStart;
             var angle=Mathf.DegToRad(180+Math.Min(21,3.5f*(n-1))*(1-2f*i/Math.Max(1,n-1)));
             return new Vector2(945,479)+Vector2.FromAngle(angle)*865;
         }
@@ -32,12 +34,21 @@ internal static partial class MoonInterface
         void Layout(int idx){
             int hover=-1;
             for(int j=0;j<seats.Count;j++){
-                var b=seats[j];if(Hover(b))hover=j;
-                var hit=seats.Count>7?83:94;
+                var b=seats[j];var port=ports[j];
+                if(!OnPage(j)){
+                    if(port.Visible)port.Hide();
+                    Place(b,new(-4096,-4096),Vector2.One,true);
+                    continue;
+                }
+                if(!port.Visible){port.Show();port.QueueRedraw();}
+                if(Hover(b))hover=j;
+                var hit=pageEnd-pageStart>7?83:94;
                 var point=Seat(j);
                 if(b.Size.X>1&&b.Size.Y>1)Place(b,point,new Vector2(hit/b.Size.X,hit/b.Size.Y),true);
-                Mute(b.GetNodeOrNull<Control>("MarginContainer"));
-                var port=ports[j];float r=Radius(j)-8;
+                var native=b.GetNodeOrNull<Control>("MarginContainer");
+                if(b.IsLocked||b.GetNodeOrNull<TextureRect>("MarginContainer/Mask/Icon")?.Texture!=null)Mute(native);
+                else Unmute(native);
+                float r=Radius(j)-8;
                 var loc=origin+point-Vector2.One*r;
                 bool fresh=port.Size.X!=r*2||port.Position!=loc;
                 if(fresh){port.Position=loc;port.Size=Vector2.One*(r*2);masks[j].SetShaderParameter("radius",r);}
@@ -86,7 +97,7 @@ internal static partial class MoonInterface
                 Place(nav,new Vector2(nativePos.X,917),Vector2.One);
             }
         }
-        float Radius(int j)=>seats.Count>7?(j==latest?45:39):j==latest?52:44;
+        float Radius(int j)=>pageEnd-pageStart>7?(j==latest?45:39):j==latest?52:44;
         void PaintArc(Control c){
             c.DrawSetTransform(origin);
             float a=Mathf.DegToRad(155.65f),b=Mathf.DegToRad(204.35f);
@@ -98,10 +109,11 @@ internal static partial class MoonInterface
                 c.DrawLine(center+q*919,center+q*(j%10==0?932:j%5==0?926:922),Alpha(Gold,j%10==0?.99f:.57f),1,true);
             }
             // Keep the arc behind the actual portraits by redrawing only the short gaps at centre radius.
-            for(int j=0;j<seats.Count;j++){
+            if(pageCount>1)Print(c,new(164,111),$"{pageIndex+1} / {pageCount}",23,125,Gold,true);
+            for(int j=pageStart;j<pageEnd;j++){
                 var p=Seat(j);float r=Radius(j);
                 var lit=j==latest;bool locked=seats[j].IsLocked;
-                if(j>0){
+                if(j>pageStart){
                     var pp=Seat(j-1);var dir=(pp-p).Normalized();
                     c.DrawLine(p+dir*r,pp-dir*Radius(j-1),Brass,1.33f,true);
                     Fire(c,p.Lerp(pp,.5f),15,Gold,.85f);
