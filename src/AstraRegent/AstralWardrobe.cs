@@ -255,8 +255,9 @@ internal sealed class OutfitView
     }
 
     readonly MeridianSlot meridian=new();
+    readonly MoonInterface.SkinPlacement arkPicker=new();
     bool starPanel, lastTheme;
-    bool PopupWardrobe=>MoonInterface.ThemeOn||MoonInterface.ArkUIActive;
+    bool PopupWardrobe=>MoonInterface.ThemeOn||MoonInterface.ArkSelector;
     void CheckSelection()
     {
         if(disposed)return;
@@ -264,6 +265,8 @@ internal sealed class OutfitView
         meridian.Sync(parent, active ? parent.GetNodeOrNull<Control>(RegentScene) : null);
         if(active==selected)return;
         selected=active;
+        if(active&&MoonInterface.ArkSelector)arkPicker.Apply(parent,(parent.Size-new Vector2(1920,1080))*.5f);
+        else arkPicker.Release();
         // MeridianSlot controls the old movie only when fallback is needed.
         if(!active){starPanel=false;
             root.Hide();
@@ -290,7 +293,7 @@ internal sealed class OutfitView
     }
     void Advance(int section,int dir)
     {
-        if(section==2&&MoonInterface.ArkUIActive)return;
+        if(section==2&&MoonInterface.ArkFrames)return;
         if(!selected||disposed||blockInput||!root.IsVisibleInTree()||!MatchesSelection())return;
         var cfg=AstraSettings.Current;
         if(section==0){
@@ -338,13 +341,13 @@ internal sealed class OutfitView
         string[] borders=zh?["星夜靛蓝","月白星银","储君原版"]:["Midnight Indigo","Moon Silver","Original"];
         bool artAvailable=ResourceLoader.Exists("res://astra_regent_cards/seven_stars.png");
         string[] texts=[names[character],artAvailable?(zh?choice.Zh:choice.En):(zh?"未装卡面包":"No art pack"),borders[cfg.CardFrameStyle]];
-        if(MoonInterface.ArkUIActive)texts[2]="ArkUI";
+        if(MoonInterface.ArkFrames)texts[2]="ArkUI";
         for(int i=0;i<3;i++){
             tags[i].Text=captions[i];
             tags[i].AddThemeFontSizeOverride("font_size",zh?25:21);
             Button v=picks[i];v.Text=texts[i];
             v.AddThemeFontSizeOverride("font_size",zh?(i==1?23:25):20);
-            v.Disabled=i==1&&!artAvailable||i==2&&MoonInterface.ArkUIActive;
+            v.Disabled=i==1&&!artAvailable||i==2&&MoonInterface.ArkFrames;
             v.TooltipText=i==1&&!artAvailable?(zh?"安装卡面包后可切换":"Install the card art pack to enable this option"):"";
             arrows[i,0].Disabled=v.Disabled;arrows[i,1].Disabled=v.Disabled;
         }

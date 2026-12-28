@@ -46,7 +46,7 @@ internal static partial class MoonInterface
             Word(paper,L("设置","設定","Settings"),new(split+29,109),30,263,Metal,false,true);
             Line(paper,Left,162,Left+Width,162,SoftLine,1.4f);
             Word(paper,L("场景外观","場景外觀","Scenes"),new(Left+3,668),28,164,Metal,false,true);
-            if(ArkUIActive)Word(paper,L("已启用 ArkUI，下次停用后恢复原设置","已啟用 ArkUI，下次停用後恢復原設定","ArkUI active · preferences preserved"),
+            if(ArkUIActive&&ThemeOn)Word(paper,L("开启用龙姬，关闭交给 ArkUI 或原版","開啟用龍姬，關閉交給 ArkUI 或原版","Enable for Astra, disable for ArkUI or original"),
                 new(Left+155,669),21,595,Muted);
             else if(ThemeOn)Line(paper,Left+145,670,Left+Width,670,SoftLine);
             else Word(paper,L("主题已关，重新开启后生效","主題已關，重新開啟後生效","Theme off · choices apply when re-enabled"),

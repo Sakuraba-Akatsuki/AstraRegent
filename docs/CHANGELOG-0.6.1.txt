@@ -1,22 +1,18 @@
-Astra 星穹龙姬 0.6.1  |  星盘选人、主菜单与 ArkUI 兼容修复
+Astra 星穹龙姬 0.6.1  |  星盘选人和界面分区
 2026-12-28  ·  樱庭晓
 
-• 星盘选人支持扩展角色名单。超过 8 个可见角色按钮时，点星盘左侧的上下箭头或在头像上滚动滚轮翻页。保留游戏的选择、锁定和联机准备逻辑。
-• 使用 Skin Changer 时，选中龙姬也能看到星盘。保留换肤入口，切回原皮后还原原生布局。若使用换肤器，请将它排在皮肤模组之前。
-• 修复与 RitsuLib 一起使用时，开启「全部角色」仍只显示原版主菜单的问题。可以保留 RitsuLib 的主菜单滚动设置，云阶、星球和入塔动画会正常出现。
+• 与 ArkUI 同开时，在「设置 → 星穹龙姬 → 场景外观」分别切换地图、商店场景、商人外观、休息场景、战利品和事件。开启使用龙姬，关闭交还 ArkUI。两边都关闭时保留原版或其他已启用的场景。千问与商店背景可以分开选择。
+• 例如，想用方舟地图和龙姬的商店，只关龙姬「地图」，保留「商店场景」和「商人外观」。牌局中从暂停进入设置即可。切换地图无需重开这一局，也不改变房间和路线。
+• 主菜单、选人和卡框等区域尊重 ArkUI 启动时的模块设置。想用龙姬星盘并保留方舟地图，请在 ArkUI 中关闭选人换肤，重启游戏，再关闭龙姬的地图。未修改 ArkUI 安装文件或配置。
+• 扩展名单超过 8 个可见角色按钮时，点星盘左侧的上下箭头或在头像上滚动翻页。支持 Skin Changer，建议将换肤器排在皮肤模组之前。切回原皮后还原原生布局。
+• 修复 RitsuLib 菜单滚动与云阶背景冲突。初次安装默认「仅储君」。在主菜单按 Shift + U 切到「全部角色」，单按 U 开关主题。与 ArkUI 同开时，如需云阶请先在 ArkUI 中关闭主菜单换肤并重启。
+• 本次更新沿用 0.6.1。已订阅的玩家请等下载完成后重启。手装用户请先将旧版四个目录移出 mods 备份，再复制完整新版。同名模块只启用一个来源。无强制前置，不改玩法。
 
-• 菜单项放得下时使用底部横排，其他模组添加的按钮也能保留。需要滚动时使用 RitsuLib 的纵向列表，仍然显示星穹背景。
-• 同时启用 ArkUI 时，菜单、选人布局、地图、战斗界面和卡框交给 ArkUI，避免两套界面互相遮挡。龙姬保留角色立绘、战斗模型、插画与单人英配，外观按钮已移开角色名。此时星穹主题、千问商店场景与对话暂停，U 和 Shift + U 不改动已有偏好。
-• 想用星穹整套界面，请停用 ArkUI 并重启游戏，先前的主题设置会自动恢复。仅下载但未启用 ArkUI 不影响显示。初次使用默认「仅储君」，主菜单按 Shift + U 切到「全部角色」，单按 U 控制主题开关。
-• 无需额外前置。角色、卡牌、配音和战斗规则保持不变。工坊订阅者等下载完成后重启游戏。手装升级请将旧的四个同名目录移到游戏外备份，再复制 0.6.1 全套。同名模块只启用一个来源。
+Astra 0.6.1  |  Character roster and per-scene UI selection
 
-Astra 0.6.1  |  Character roster, main menu and ArkUI compatibility
-
-• The astrolabe now supports extended rosters. When there are more than eight visible character buttons, use the arrows or scroll over a portrait to change pages. Selection and locks stay with the game.
-• Selecting Astra through Skin Changer now brings up the astrolabe. The picker remains available. Switching back to the original skin restores the native layout. Load Skin Changer before skin mods.
-• Fixed an issue where the original main menu could still appear with the theme set to All characters and RitsuLib menu scrolling enabled.
-
-• The sky, ringed planet and entrance animation now work with RitsuLib. When the buttons fit, they appear along the bottom. Longer menus retain the vertical scrolling list over the themed background.
-• When ArkUI is active, it controls menu layouts, character selection, maps, the combat HUD and card frames. Astra retains her portrait, combat model, artwork and solo voice lines. Her appearance button now clears the character name. The Astra theme and Qwen shop conversations are suspended. U and Shift + U leave the previous preferences intact.
-• Disable ArkUI and restart to restore your previous Astra theme. A disabled ArkUI installation has no effect. New installations default to Regent only. Use Shift + U for All characters and U to toggle the theme.
-• No required mods or gameplay changes. Restart after the Workshop download. For manual upgrades, back up all four old folders outside the game and install the complete 0.6.1 package. Use one source per module.
+• With ArkUI active, choose the map, shop, shopkeeper, camp, rewards and events separately under Settings → Astra → Scenes. Enable a scene to use Astra. Switch it off to hand it back to ArkUI. With both off, the original scene or another installed skin remains.
+• For an ArkUI map and Qwen's shop, turn off only Astra's map and leave the shop and merchant enabled. You can switch from the pause menu without restarting the run. Routes and room choices are unchanged.
+• The main menu, character selection and card frames respect ArkUI's module settings at launch. For Astra's astrolabe with an ArkUI map, disable the ArkUI roster skin and restart, then turn off Astra's map. No changes to ArkUI files or settings.
+• For more than eight visible character buttons, page through the astrolabe with its arrows or scroll over a portrait. Load Skin Changer before skin mods. The native layout returns when you select the original skin.
+• RitsuLib menu scrolling is supported. The initial scope is Regent only. Shift + U switches to All characters and U toggles the theme. To see Astra's cloud menu alongside ArkUI, disable ArkUI's menu skin and restart.
+• This revision keeps version 0.6.1. Restart after the Workshop download. For manual upgrades, back up the four old folders outside mods and install the complete package. Use only one source per module. No required mods or gameplay changes.

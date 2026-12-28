@@ -10,7 +10,7 @@ A cosmetic overhaul of the Regent by **樱庭晓 (Sakuraba-Akatsuki)**. No requi
 
 **Astrolabe**  Supports Skin Changer and extended rosters. For more than eight visible character buttons, use the arrows or scroll over a portrait to change pages.
 
-**Using ArkUI**  ArkUI handles menus, character selection layout, maps, combat HUD and card frames. Astra keeps her character visuals, card artwork and solo voice. Her interface and Qwen shop conversations are paused. Disable ArkUI and restart to restore the previous theme.
+**Using ArkUI**  Under Settings → Astra → Scenes, choose the map, shop, merchant, rest site, rewards and events independently. Turn off Astra’s map for the ArkUI map while keeping Qwen’s shop. When both are off, the original scene or another installed skin remains. To keep Astra’s astrolabe, disable ArkUI’s roster skin and restart.
 
 ## 0.6.0 · A new interface
 

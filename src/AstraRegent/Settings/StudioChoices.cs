@@ -17,7 +17,7 @@ internal static partial class MoonInterface
                 var title=L(slot.Cn,slot.Tw,slot.En);
                 bool On()=>ModulePolicy.Enabled(id);
                 bool Missing()=>id==ModuleArea.Art&&!ModulePolicy.ArtPresent||id==ModuleArea.Text&&!ModulePolicy.TextPresent||
-                    ArkUIActive&&id is ModuleArea.Theme or ModuleArea.Frames;
+                    ArkFrames&&id==ModuleArea.Frames;
                 bool expandable=id is not (ModuleArea.Icons or ModuleArea.Text);
                 var image=id switch{
                     ModuleArea.Characters=>ResourceLoader.Load<Texture2D>("res://astra_regent/ui/character_icon_regent.png"),
@@ -96,11 +96,17 @@ internal static partial class MoonInterface
                     }
                     var edge=hot?Snow:light?Col("cfb782a0"):Col("556584a8");
                     c.DrawRect(new Rect2(1,1,s.X-2,s.Y-2),edge,false,hot?2:1);
+                    if(ArkUIActive){
+                        var provider=light?(part.Part==ScenePart.Merchant?L("千问","千問","Qwen"):L("龙姬","龍姬","Astra"))
+                            :ArkFallback(part.Part)?"ArkUI":part.Part==ScenePart.Merchant?L("原商人","原商人","Default"):L("原版","原版","Original");
+                        c.DrawRect(new Rect2(1,64,s.X-2,34),Col("080f24ec"));
+                        Word(c,provider,new(10,81),20,s.X-16,light?Straw:Snow);
+                    }
                     Word(c,part.Label(lang),new(9,124),20,s.X-69,hot?Straw:light?Snow:Dusk);
                     Toggle(c,new(s.X-31,124),on,scale:.61f);
                 });
-                LinkToggle(b,On,()=>ArkUIActive);
-                b.TooltipText=ArkUIActive?SummaryOf(ModuleArea.Theme,lang):part.Help(lang);
+                LinkToggle(b,On);
+                b.TooltipText=part.Help(lang);
             }
         }
         void Setting(Control root, string title,string note,float y,float space,bool last=false,Func<string>? subtitle=null){

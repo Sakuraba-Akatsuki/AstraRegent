@@ -11,6 +11,27 @@ namespace AstraRegent;
 internal static partial class MoonInterface
 {
     static Control? lensPage;
+    // Temporary view offsets only. Leave a custom placement alone, and
+    // relinquish a control immediately if the player drags it elsewhere.
+    internal sealed class SkinPlacement{
+        readonly List<(Control widget,Vector2 from,Vector2 to)> changes=new();
+        public void Apply(Control page,Vector2 origin){
+            void Offset(string name,Vector2 anchor,Vector2 destination){
+                if(page.GetNodeOrNull<Control>(name) is not {} widget||(widget.Position-origin-anchor).Length()>16)return;
+                var to=origin+destination;
+                changes.Add((widget,widget.Position,to));
+                widget.Position=to;
+            }
+            Offset("STS2SkinSelector",new(333,265),new(772,22));
+            Offset("STS2CharacterSkinMergeControl",new(156,796),new(772,76));
+            Offset("STS2CharacterSkinBundleControl",new(141,850),new(1008,76));
+        }
+        public void Release(){
+            foreach(var (widget,from,to) in changes)
+                if(Live(widget)&&widget.Position.IsEqualApprox(to))widget.Position=from;
+            changes.Clear();
+        }
+    }
     static bool LensParent(Control n){
         for(Node? p=n.GetParent();p!=null;p=p.GetParent())
             if(p is NCharacterSelectScreen or NDreadScreen or NBlitzScreen or NDailyRunScreen or NCustomRunScreen)return true;
@@ -211,7 +232,7 @@ internal static partial class MoonInterface
         readonly List<Control> pageKeys=new();
         readonly List<Control> oldArrows=new();
         Viewport? focusSource;
-        readonly List<(Control widget,Vector2 from,Vector2 to)> skinWidgets=new();
+        readonly SkinPlacement skinWidgets=new();
         bool OnPage(int i)=>i>=pageStart&&i<pageEnd;
         void RosterChanged()=>rosterDirty=true;
         void PageTo(int index){
@@ -285,15 +306,7 @@ internal static partial class MoonInterface
             }
             // The three default anchors collide with the dial and starting
             // relic. The provider still owns dragged positions and persistence.
-            OffsetWidget("STS2SkinSelector",new(333,265),new(772,22));
-            OffsetWidget("STS2CharacterSkinMergeControl",new(156,796),new(772,76));
-            OffsetWidget("STS2CharacterSkinBundleControl",new(141,850),new(1008,76));
-        }
-        void OffsetWidget(string name,Vector2 anchor,Vector2 destination){
-            if(Ctrl(name) is not {} widget||(widget.Position-origin-anchor).Length()>16)return;
-            var to=origin+destination;
-            skinWidgets.Add((widget,widget.Position,to));
-            widget.Position=to;
+            skinWidgets.Apply(page,origin);
         }
         void UpdateRoster(){
             if(pageCount>1){
@@ -312,9 +325,7 @@ internal static partial class MoonInterface
             }
             if(GodotObject.IsInstanceValid(focusSource))focusSource!.GuiFocusChanged-=RosterFocus;
             focusSource=null;
-            foreach(var (widget,from,to) in skinWidgets)
-                if(Live(widget)&&widget.Position.IsEqualApprox(to))widget.Position=from;
-            skinWidgets.Clear();
+            skinWidgets.Release();
             foreach(var clip in viewports)if(Live(clip))clip.ClipContents=true;
             pageKeys.Clear();viewports.Clear();watchedSeats.Clear();oldArrows.Clear();
             pageCount=0;rosterDirty=false;

@@ -282,7 +282,7 @@ public static class AstraSettings
         var c = Current;
         // ArkUI owns the live counters and health bars. Keep the player's
         // saved choices intact for the next launch without it.
-        bool ownHud = !MoonInterface.ArkUIActive;
+        bool ownHud = !MoonInterface.ArkHud;
         return new Godot.Collections.Dictionary
         {
             ["enable_combat_model"] = c.CharacterLayer && c.EnableCombatModel,
@@ -300,7 +300,7 @@ public static class AstraSettings
             ["enable_energy_orb"] = ownHud && c.EnableEnergyOrb,
             ["enable_star_counter"] = ownHud && c.EnableStarCounter,
             ["enable_ui_drag_zoom"] = c.EnableUiDragZoom,
-            ["card_frame_style"] = ownHud ? c.CardFrameStyle : 2,
+            ["card_frame_style"] = MoonInterface.ArkFrames ? 2 : c.CardFrameStyle,
             ["enable_char_select"] = c.CharacterLayer && c.EnableCharSelect,
             ["enable_rest_site"] = c.CharacterLayer && c.EnableRestSite,
             ["enable_merchant"] = c.CharacterLayer && c.EnableMerchant,

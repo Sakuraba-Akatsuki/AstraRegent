@@ -75,6 +75,7 @@ internal static partial class MoonInterface
     static void Style(Lease skin)
     {
         Control n=skin.Host;
+        if(ArkUIActive)ShareScene(skin);
         Control? Find(string path)=>n.GetNodeOrNull<Control>(path);
         bool icons=AstraSettings.Current.EnableUiIcons;
         bool regent=LocalRegent()&&icons;

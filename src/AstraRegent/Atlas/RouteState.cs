@@ -147,7 +147,9 @@ internal static partial class MoonInterface
                         "RestSite" or "Rest"=>MapPointType.RestSite,"Elite"=>MapPointType.Elite,_=>MapPointType.Unassigned
                     };
                     if(kind==MapPointType.Unassigned)continue;
-                    owner.ColorText(item.GetNodeOrNull<Label>("MegaLabel"),Pearl);
+                    var text=item.GetNodeOrNull<Label>("MegaLabel");
+                    if(Ark("map"))owner.Tint(text,Colors.Transparent);
+                    else owner.ColorText(text,Pearl);
                     if(item.GetNodeOrNull<TextureRect>("Icon") is {} image){
                         var mark=owner.Layer(image,(c,s)=>Sign(c,s/2-new Vector2(7,0),kind,23.5f,Colors.White),true);
                         if(mark!=null){
@@ -156,6 +158,7 @@ internal static partial class MoonInterface
                         }
                     }
                     var ink=owner.Layer(item,(c,s)=>{
+                        if(Ark("map")&&Live(text))Print(c,new(78,s.Y*.5f),text!.Text,25,s.X-81,Pearl,!Zh,HorizontalAlignment.Left);
                         if(legend==kind){
                             Line(c,72,s.Y-1,s.X-25,s.Y-1,Foam,1.5f);
                             Rivet(c,new(s.X-21,s.Y-1),3.5f,Foam);
