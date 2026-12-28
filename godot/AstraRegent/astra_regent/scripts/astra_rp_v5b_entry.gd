@@ -1,6 +1,10 @@
 extends "res://astra_regent/scripts/astra_meteor.gd"
 # The fall list belongs to the combat bridge. Only these entries produce an impact.
-const BURN := preload("res://astra_regent/vfx/rp_v3_v5b_entry.png")
+var BURN: Texture2D:
+	get:
+		if BURN == null:
+			BURN = load("res://astra_regent/vfx/rp_v3_v5b_entry.png") as Texture2D
+		return BURN
 const CINDER := preload("res://astra_regent/vfx/rp_v3_vd_spall.png")
 const EMBER := Color("ff5b19")
 const TAIL := Color("ffbf72")

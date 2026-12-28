@@ -1,37 +1,221 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <DefineConstants>$(DefineConstants);ASTRA_COLORLESS_FRAME;ASTRA_ENCHANT_PREVIEW</DefineConstants>
+    <DefineConstants>$(DefineConstants);ASTRA_COLORLESS_FRAME;ASTRA_ENCHANT_PREVIEW;ASTRA_REVIEW_UI</DefineConstants>
     <LangVersion>latest</LangVersion>
     <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
   </PropertyGroup>
   <ItemGroup>
-    <!-- Preserve the release compiler's source order for deterministic builds. -->
-    <Compile Include="AttackOpening.cs" />
-    <Compile Include="AstralWardrobe.cs" />
+    <!-- The order of inputs is part of the deterministic build. -->
     <Compile Include="AstraBridgeLoader.cs" />
     <Compile Include="../Shared/AstraCardPortraitPatch.cs" />
+    <Compile Include="../Shared/AstraCardStylePicker.cs" />
     <Compile Include="AstraCastAudio.cs" />
+    <Compile Include="AstraCombatBridge.cs" />
+    <Compile Include="AstraCosmosBridge.cs" />
     <Compile Include="AstraPerformanceEvents.cs" />
     <Compile Include="../Shared/AstraRelicAndIconPatch.cs" />
     <Compile Include="AstraUiTextures.cs" />
     <Compile Include="AstraVisualAndTextSync.cs" />
-    <Compile Include="ModEntry.cs" />
-    <Compile Include="../Shared/AstraCardStylePicker.cs" />
+    <Compile Include="AttackOpening.cs" />
+    <Compile Include="BaseLibSettingsBridge.cs" />
+    <Compile Include="BattleElements.cs" />
     <Compile Include="../Shared/CardArtStyles.cs" />
     <Compile Include="CardLayout.cs" />
-    <Compile Include="RoyalCardFrame.cs" />
-    <Compile Include="PartyPresentation.cs" />
     <Compile Include="ColorlessText.cs" />
-    <Compile Include="TitleAccent.cs" />
-    <Compile Include="AstraCosmosBridge.cs" />
-    <Compile Include="OrbitalShot.cs" />
-    <Compile Include="AstraSettings.cs" />
-    <Compile Include="BaseLibSettingsBridge.cs" />
-    <Compile Include="RitsuSettingsBridge.cs" />
     <Compile Include="CombatModelPicker.cs" />
+    <Compile Include="OrbitalShot.cs" />
+    <Compile Include="PartyPresentation.cs" />
+    <Compile Include="RitsuSettingsBridge.cs" />
+    <Compile Include="RoyalCardFrame.cs" />
+    <Compile Include="TitleAccent.cs" />
+    <Compile Include="Front/Annex.cs" />
+    <Compile Include="Front/CelestialCourt.cs" />
+    <Compile Include="Front/CelestialMotion.cs" />
+    <Compile Include="Front/Constellation.cs" />
+    <Compile Include="Front/EclipseTrial.cs" />
+    <Compile Include="Front/GatePreview.cs" />
+    <Compile Include="Front/Gates.cs" />
+    <Compile Include="Front/GuideStars.cs" />
+    <Compile Include="Front/Hinge.cs" />
+    <Compile Include="Front/HingeMesh.cs" />
+    <Compile Include="Front/Horizon.cs" />
+    <Compile Include="Front/LensDesk.cs" />
+    <Compile Include="Front/Observatory.cs" />
+    <Compile Include="Front/OpticalGlass.cs" />
+    <Compile Include="Front/PalmDeck.cs" />
+    <Compile Include="Front/PartyInk.cs" />
+    <Compile Include="Front/PartyRoster.cs" />
+    <Compile Include="Front/SharedTracery.cs" />
+    <Compile Include="Front/Sidereal.cs" />
+    <Compile Include="Front/StarPainter.cs" />
+    <Compile Include="Front/TracePattern.cs" />
+    <Compile Include="Front/WardrobeRates.cs" />
+    <Compile Include="RunTextures.cs" />
+    <Compile Include="EffectArt.cs" />
+    <Compile Include="Atlas/Summit.cs" />
+    <Compile Include="Atlas/Wind.cs" />
+    <Compile Include="Atlas/WorldStage.cs" />
+    <Compile Include="Core/Bindings.cs" />
+    <Compile Include="Core/Shipwright.cs" />
+    <Compile Include="Settings/SceneParts.cs" />
+    <Compile Include="Settings/ScenePreferences.cs" />
+    <Compile Include="Settings/SettingsRoom.cs" />
+    <Compile Include="Settings/StudioArt.cs" />
+    <Compile Include="Settings/StudioCache.cs" />
+    <Compile Include="Settings/StudioChoices.cs" />
+    <Compile Include="Settings/StudioMetal.cs" />
+    <Compile Include="Travel/Bindery.cs" />
+    <Compile Include="Travel/Bookroom.cs" />
+    <Compile Include="Travel/ChestPreview.cs" />
+    <Compile Include="Travel/Footing.cs" />
+    <Compile Include="Travel/Forge/ForgeFlow.cs" />
+    <Compile Include="Travel/Forge/ForgeHammer.cs" />
+    <Compile Include="Travel/Hearth.cs" />
+    <Compile Include="Travel/Logbook.cs" />
+    <Compile Include="Travel/Mooring.cs" />
+    <Compile Include="Travel/QwenLedger.cs" />
+    <Compile Include="Travel/StarForge.cs" />
+    <Compile Include="Travel/VoyageEnamel.cs" />
+    <Compile Include="Travel/QwenGreeting.cs" />
+    <Compile Include="Travel/QwenMesh.cs" />
+    <Compile Include="Travel/QwenPerformance.cs" />
+    <Compile Include="Travel/QwenPuppet.cs" />
+    <Compile Include="Travel/QwenRig.cs" />
+    <Compile Include="Travel/QwenSpeech.cs" />
+    <Compile Include="Core/SceneStreaming.cs" />
+    <Compile Include="Voice/Bilingual.cs" />
     <Compile Include="FinisherSpeedPicker.cs" />
-    <Compile Include="AstraCombatBridge.cs" />
+    <Compile Include="Core/FirstUse.cs" />
+    <Compile Include="Front/FrontStills.cs" />
+    <Compile Include="Travel/Manifest.cs" />
+    <Compile Include="Interactive/MeridianLoad.cs" />
+    <Compile Include="Interactive/MeridianSlot.cs" />
+    <Compile Include="Core/Navigation.cs" />
+    <Compile Include="Travel/Railings.cs" />
+    <Compile Include="RegentSkin.cs" />
+    <Compile Include="Atlas/RouteState.cs" />
+    <Compile Include="Atlas/SeaChart.cs" />
+    <Compile Include="Voice/ShopBank.cs" />
+    <Compile Include="Voice/ShopVoices.cs" />
+    <Compile Include="Atlas/StarTrail.cs" />
+    <Compile Include="Front/Starway.cs" />
+    <Compile Include="Settings/StudioEffects.cs" />
+    <Compile Include="Core/Theme.cs" />
+    <Compile Include="Front/Threshold.cs" />
+    <Compile Include="Travel/TradingPost.cs" />
+    <Compile Include="Travel/VaultLid.cs" />
+    <Compile Include="Voice/VoiceBank.cs" />
+    <Compile Include="Voice/VoiceSystem.cs" />
+    <Compile Include="Voice/VoiceTravel.cs" />
+    <Compile Include="AstralWardrobe.cs" />
+    <Compile Include="Interactive/MeridianLight.cs" />
+    <Compile Include="Interactive/MeridianMotion.cs" />
+    <Compile Include="Interactive/MeridianSeal.cs" />
+    <Compile Include="Interactive/MeridianSealShader.cs" />
+    <Compile Include="Interactive/MeridianShaders.cs" />
+    <Compile Include="Interactive/MeridianStarlight.cs" />
+    <Compile Include="Interactive/Rig.cs" />
+    <Compile Include="Interactive/StarlightBatch.cs" />
+    <Compile Include="Front/TwinScope.cs" />
+    <Compile Include="Voice/VoiceBattle.cs" />
+    <Compile Include="Voice/VoiceCombatEvents.cs" />
+    <Compile Include="Voice/VoiceDamage.cs" />
+    <Compile Include="Voice/VoiceEncounters.cs" />
+    <Compile Include="Voice/VoiceHooks.cs" />
+    <Compile Include="Voice/VoiceLips.cs" />
+    <Compile Include="Voice/VoicePicker.cs" />
+    <Compile Include="Voice/VoiceRules.cs" />
     <Compile Include="AstraKillShowPatch.cs" />
+    <Compile Include="AstraSettings.cs" />
+    <Compile Include="ModEntry.cs" />
+    <Compile Include="Settings/ModulePolicy.cs" />
+    <Compile Include="Settings/ModuleShelf.cs" />
+    <Compile Include="Settings/StudioMenus.cs" />
+    <EmbeddedResource WithCulture="false" Include="../../build/base/embedded/Astra.MerchantClips.bin" LogicalName="Astra.MerchantClips" />
+    <EmbeddedResource WithCulture="false" Include="../../build/base/embedded/Astra.MerchantIndex.bin" LogicalName="Astra.MerchantIndex" />
+    <EmbeddedResource WithCulture="false" Include="../../build/base/embedded/Astra.Mouth.bin" LogicalName="Astra.Mouth" />
+    <EmbeddedResource WithCulture="false" Include="../../build/base/embedded/Astra.VoiceBank.bin" LogicalName="Astra.VoiceBank" />
+    <EmbeddedResource WithCulture="false" Include="../../build/base/embedded/Astra.VoiceIndex.bin" LogicalName="Astra.VoiceIndex" />
+    <EmbeddedResource WithCulture="false" Include="Shaders/Dragon.glsl" LogicalName="AstraRegent.Atlas.World.Dragon.glsl" />
+    <EmbeddedResource WithCulture="false" Include="Shaders/Moon.glsl" LogicalName="AstraRegent.Atlas.World.Moon.glsl" />
+    <EmbeddedResource WithCulture="false" Include="Shaders/Pearl.glsl" LogicalName="AstraRegent.Atlas.World.Pearl.glsl" />
+    <EmbeddedResource WithCulture="false" Include="Shaders/Ring.glsl" LogicalName="AstraRegent.Atlas.World.Ring.glsl" />
+    <EmbeddedResource WithCulture="false" Include="Shaders/Space.glsl" LogicalName="AstraRegent.Atlas.World.Space.glsl" />
+    <EmbeddedResource WithCulture="false" Include="Shaders/Sun.glsl" LogicalName="AstraRegent.Atlas.World.Sun.glsl" />
+    <EmbeddedResource WithCulture="false" Include="Shaders/Swim.glsl" LogicalName="AstraRegent.Atlas.World.Swim.glsl" />
+    <EmbeddedResource WithCulture="false" Include="../../build/base/embedded/AstraRegent.Atlas.World.Noise.bin.bin" LogicalName="AstraRegent.Atlas.World.Noise.bin" />
+    <EmbeddedResource WithCulture="false" Include="../../build/base/embedded/AstraRegent.Atlas.World.Tianlong.bin.bin" LogicalName="AstraRegent.Atlas.World.Tianlong.bin" />
+    <EmbeddedResource WithCulture="false" Include="Shaders/CloudSea.gdshader" LogicalName="AstraRegent.Atlas.CloudSea.gdshader" />
+    <EmbeddedResource WithCulture="false" Include="Shaders/SkyDragon.gdshader" LogicalName="AstraRegent.Atlas.SkyDragon.gdshader" />
+    <EmbeddedResource WithCulture="false" Include="Shaders/Summit.gdshader" LogicalName="AstraRegent.Atlas.Summit.gdshader" />
+    <EmbeddedResource WithCulture="false" Include="Shaders/Gossamer.gdshader" LogicalName="AstraRegent.Atlas.Gossamer.gdshader" />
+    <EmbeddedResource WithCulture="false" Include="Shaders/furnace.gdshader" LogicalName="AstraRegent.Forge.furnace.gdshader" />
+    <EmbeddedResource WithCulture="false" Include="Shaders/metal.gdshader" LogicalName="AstraRegent.Forge.metal.gdshader" />
+    <EmbeddedResource WithCulture="false" Include="Shaders/reflection.gdshader" LogicalName="AstraRegent.Forge.reflection.gdshader" />
+    <EmbeddedResource WithCulture="false" Include="Shaders/Lakeshore.gd" LogicalName="AstraRegent.Lakeshore.gd" />
+    <EmbeddedResource WithCulture="false" Include="../../build/base/embedded/AstraRegent.Astral.dragon-sky.png.bin" LogicalName="AstraRegent.Astral.dragon-sky.png" />
+    <EmbeddedResource WithCulture="false" Include="../../build/base/embedded/AstraRegent.Astral.eclipse-gate.png.bin" LogicalName="AstraRegent.Astral.eclipse-gate.png" />
+    <EmbeddedResource WithCulture="false" Include="../../build/base/embedded/AstraRegent.Astral.gate-01.png.bin" LogicalName="AstraRegent.Astral.gate-01.png" />
+    <EmbeddedResource WithCulture="false" Include="../../build/base/embedded/AstraRegent.Astral.gate-02.png.bin" LogicalName="AstraRegent.Astral.gate-02.png" />
+    <EmbeddedResource WithCulture="false" Include="../../build/base/embedded/AstraRegent.Astral.gate-03.png.bin" LogicalName="AstraRegent.Astral.gate-03.png" />
+    <EmbeddedResource WithCulture="false" Include="../../build/base/embedded/AstraRegent.Astral.gate-04.png.bin" LogicalName="AstraRegent.Astral.gate-04.png" />
+    <EmbeddedResource WithCulture="false" Include="../../build/base/embedded/AstraRegent.Astral.gate-05.png.bin" LogicalName="AstraRegent.Astral.gate-05.png" />
+    <EmbeddedResource WithCulture="false" Include="../../build/base/embedded/AstraRegent.Astral.gates.png.bin" LogicalName="AstraRegent.Astral.gates.png" />
+    <EmbeddedResource WithCulture="false" Include="../../build/base/embedded/AstraRegent.Astral.glow.png.bin" LogicalName="AstraRegent.Astral.glow.png" />
+    <EmbeddedResource WithCulture="false" Include="../../build/base/embedded/AstraRegent.Astral.lens-back.png.bin" LogicalName="AstraRegent.Astral.lens-back.png" />
+    <EmbeddedResource WithCulture="false" Include="../../build/base/embedded/AstraRegent.Astral.lens-bezel.png.bin" LogicalName="AstraRegent.Astral.lens-bezel.png" />
+    <EmbeddedResource WithCulture="false" Include="../../build/base/embedded/AstraRegent.Astral.lens-dial.png.bin" LogicalName="AstraRegent.Astral.lens-dial.png" />
+    <EmbeddedResource WithCulture="false" Include="../../build/base/embedded/AstraRegent.Astral.lens-etch.png.bin" LogicalName="AstraRegent.Astral.lens-etch.png" />
+    <EmbeddedResource WithCulture="false" Include="../../build/base/embedded/AstraRegent.Astral.lens-formation.png.bin" LogicalName="AstraRegent.Astral.lens-formation.png" />
+    <EmbeddedResource WithCulture="false" Include="../../build/base/embedded/AstraRegent.Astral.lens-night.png.bin" LogicalName="AstraRegent.Astral.lens-night.png" />
+    <EmbeddedResource WithCulture="false" Include="../../build/base/embedded/AstraRegent.Astral.lens-sphere.png.bin" LogicalName="AstraRegent.Astral.lens-sphere.png" />
+    <EmbeddedResource WithCulture="false" Include="../../build/base/embedded/AstraRegent.Astral.nova.png.bin" LogicalName="AstraRegent.Astral.nova.png" />
+    <EmbeddedResource WithCulture="false" Include="../../build/base/embedded/AstraRegent.Astral.portents.png.bin" LogicalName="AstraRegent.Astral.portents.png" />
+    <EmbeddedResource WithCulture="false" Include="../../build/base/embedded/AstraRegent.Astral.sanctum.png.bin" LogicalName="AstraRegent.Astral.sanctum.png" />
+    <EmbeddedResource WithCulture="false" Include="../../build/base/embedded/AstraRegent.Astral.spire-en.png.bin" LogicalName="AstraRegent.Astral.spire-en.png" />
+    <EmbeddedResource WithCulture="false" Include="../../build/base/embedded/AstraRegent.Astral.spire-zh.png.bin" LogicalName="AstraRegent.Astral.spire-zh.png" />
+    <EmbeddedResource WithCulture="false" Include="../../build/base/embedded/AstraRegent.Astral.spire-zt.png.bin" LogicalName="AstraRegent.Astral.spire-zt.png" />
+    <EmbeddedResource WithCulture="false" Include="../../build/base/embedded/AstraRegent.Astral.tarot-back.png.bin" LogicalName="AstraRegent.Astral.tarot-back.png" />
+    <EmbeddedResource WithCulture="false" Include="../../build/base/embedded/AstraRegent.Astral.tarot-rim.png.bin" LogicalName="AstraRegent.Astral.tarot-rim.png" />
+    <EmbeddedResource WithCulture="false" Include="../../build/base/embedded/AstraRegent.Astral.archive.png.bin" LogicalName="AstraRegent.Astral.archive.png" />
+    <EmbeddedResource WithCulture="false" Include="../../build/base/embedded/AstraRegent.Astral.astral-a.png.bin" LogicalName="AstraRegent.Astral.astral-a.png" />
+    <EmbeddedResource WithCulture="false" Include="../../build/base/embedded/AstraRegent.Astral.astral-b.png.bin" LogicalName="AstraRegent.Astral.astral-b.png" />
+    <EmbeddedResource WithCulture="false" Include="../../build/base/embedded/AstraRegent.Astral.astral-c.png.bin" LogicalName="AstraRegent.Astral.astral-c.png" />
+    <EmbeddedResource WithCulture="false" Include="../../build/base/embedded/AstraRegent.Astral.atelier.png.bin" LogicalName="AstraRegent.Astral.atelier.png" />
+    <EmbeddedResource WithCulture="false" Include="../../build/base/embedded/AstraRegent.Astral.cache.png.bin" LogicalName="AstraRegent.Astral.cache.png" />
+    <EmbeddedResource WithCulture="false" Include="../../build/base/embedded/AstraRegent.Astral.exchange.png.bin" LogicalName="AstraRegent.Astral.exchange.png" />
+    <EmbeddedResource WithCulture="false" Include="../../build/base/embedded/AstraRegent.Astral.folio.png.bin" LogicalName="AstraRegent.Astral.folio.png" />
+    <EmbeddedResource WithCulture="false" Include="../../build/base/embedded/AstraRegent.Astral.glade.png.bin" LogicalName="AstraRegent.Astral.glade.png" />
+    <EmbeddedResource WithCulture="false" Include="../../build/base/embedded/AstraRegent.Astral.hammer.png.bin" LogicalName="AstraRegent.Astral.hammer.png" />
+    <EmbeddedResource WithCulture="false" Include="../../build/base/embedded/AstraRegent.Astral.harbor.png.bin" LogicalName="AstraRegent.Astral.harbor.png" />
+    <EmbeddedResource WithCulture="false" Include="../../build/base/embedded/AstraRegent.Astral.insignia.png.bin" LogicalName="AstraRegent.Astral.insignia.png" />
+    <EmbeddedResource WithCulture="false" Include="../../build/base/embedded/AstraRegent.Astral.keeper.png.bin" LogicalName="AstraRegent.Astral.keeper.png" />
+    <EmbeddedResource WithCulture="false" Include="../../build/base/embedded/AstraRegent.Astral.mist-chest.png.bin" LogicalName="AstraRegent.Astral.mist-chest.png" />
+    <EmbeddedResource WithCulture="false" Include="../../build/base/embedded/AstraRegent.Astral.otherbank.png.bin" LogicalName="AstraRegent.Astral.otherbank.png" />
+    <EmbeddedResource WithCulture="false" Include="../../build/base/embedded/AstraRegent.Astral.purser.png.bin" LogicalName="AstraRegent.Astral.purser.png" />
+    <EmbeddedResource WithCulture="false" Include="../../build/base/embedded/AstraRegent.Astral.qwen-half.png.bin" LogicalName="AstraRegent.Astral.qwen-half.png" />
+    <EmbeddedResource WithCulture="false" Include="../../build/base/embedded/AstraRegent.Astral.qwen-joy.png.bin" LogicalName="AstraRegent.Astral.qwen-joy.png" />
+    <EmbeddedResource WithCulture="false" Include="../../build/base/embedded/AstraRegent.Astral.qwen-page.png.bin" LogicalName="AstraRegent.Astral.qwen-page.png" />
+    <EmbeddedResource WithCulture="false" Include="../../build/base/embedded/AstraRegent.Astral.qwen-seated.png.bin" LogicalName="AstraRegent.Astral.qwen-seated.png" />
+    <EmbeddedResource WithCulture="false" Include="../../build/base/embedded/AstraRegent.Astral.qwen-under.png.bin" LogicalName="AstraRegent.Astral.qwen-under.png" />
+    <EmbeddedResource WithCulture="false" Include="../../build/base/embedded/AstraRegent.Astral.qwen.png.bin" LogicalName="AstraRegent.Astral.qwen.png" />
+    <EmbeddedResource WithCulture="false" Include="../../build/base/embedded/AstraRegent.Astral.shopfront.png.bin" LogicalName="AstraRegent.Astral.shopfront.png" />
+    <EmbeddedResource WithCulture="false" Include="../../build/base/embedded/AstraRegent.Astral.smithy.png.bin" LogicalName="AstraRegent.Astral.smithy.png" />
+    <EmbeddedResource WithCulture="false" Include="../../build/base/embedded/AstraRegent.Astral.star-mist.png.bin" LogicalName="AstraRegent.Astral.star-mist.png" />
+    <EmbeddedResource WithCulture="false" Include="../../build/base/embedded/AstraRegent.Astral.temper.png.bin" LogicalName="AstraRegent.Astral.temper.png" />
+    <EmbeddedResource WithCulture="false" Include="../../build/base/embedded/AstraRegent.Astral.tokens.png.bin" LogicalName="AstraRegent.Astral.tokens.png" />
+    <EmbeddedResource WithCulture="false" Include="../../build/base/embedded/AstraRegent.Astral.vault.png.bin" LogicalName="AstraRegent.Astral.vault.png" />
+    <EmbeddedResource WithCulture="false" Include="../../build/base/embedded/AstraRegent.Astral.voyage.png.bin" LogicalName="AstraRegent.Astral.voyage.png" />
+    <EmbeddedResource WithCulture="false" Include="../../build/base/embedded/AstraRegent.Astral.windfall.png.bin" LogicalName="AstraRegent.Astral.windfall.png" />
+    <EmbeddedResource WithCulture="false" Include="../../build/base/embedded/Rig.bin" LogicalName="Rig" />
+    <EmbeddedResource WithCulture="false" Include="../../build/base/embedded/Atlas.bin" LogicalName="Atlas" />
+    <EmbeddedResource WithCulture="false" Include="../../build/base/embedded/Meridian.Hall.bin" LogicalName="Meridian.Hall" />
+    <EmbeddedResource WithCulture="false" Include="../../build/base/embedded/AstraRegent.Astral.landing.png.bin" LogicalName="AstraRegent.Astral.landing.png" />
+    <EmbeddedResource WithCulture="false" Include="../../build/base/embedded/Qwen.Side.Keys.bin" LogicalName="Qwen.Side.Keys" />
+    <EmbeddedResource WithCulture="false" Include="../../build/base/embedded/AstraRegent.Astral.qwen-l2d-side.png.bin" LogicalName="AstraRegent.Astral.qwen-l2d-side.png" />
+    <EmbeddedResource WithCulture="false" Include="../../build/base/embedded/Qwen.Front.Keys.bin" LogicalName="Qwen.Front.Keys" />
+    <EmbeddedResource WithCulture="false" Include="../../build/base/embedded/AstraRegent.Astral.qwen-l2d-front.png.bin" LogicalName="AstraRegent.Astral.qwen-l2d-front.png" />
+    <EmbeddedResource WithCulture="false" Include="../../build/base/embedded/Qwen.Lips.bin" LogicalName="Qwen.Lips" />
     <Reference Include="BaseLib" HintPath="$(WorkshopDir)/3737335127/BaseLib/BaseLib.dll" Private="false" />
     <Reference Include="STS2-RitsuLib.Settings" HintPath="$(WorkshopDir)/3747602295/shared/STS2-RitsuLib.Settings.dll" Private="false" />
     <Reference Include="STS2-RitsuLib.Shared" HintPath="$(WorkshopDir)/3747602295/shared/STS2-RitsuLib.Shared.dll" Private="false" />

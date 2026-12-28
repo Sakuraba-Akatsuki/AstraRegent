@@ -20,6 +20,12 @@ public static class AstraBaseLibConfig
     }
 
     [ConfigSection("Visuals")]
+    public static bool CharacterLayer
+    {
+        get => Values.CharacterLayer;
+        set { Values.CharacterLayer = value; ValueChanged(); }
+    }
+
     public static bool EnableCombatModel
     {
         get => Values.EnableCombatModel;
@@ -56,7 +62,45 @@ public static class AstraBaseLibConfig
         set { Values.EnableMerchant = value; ValueChanged(); }
     }
 
+    [ConfigSection("SceneSkins")]
+    public static bool ThemeMap
+    {
+        get => Values.ThemeMap;
+        set { Values.ThemeMap = value; ValueChanged(); }
+    }
+    public static bool ThemeShop
+    {
+        get => Values.ThemeShop;
+        set { Values.ThemeShop = value; ValueChanged(); }
+    }
+    public static bool ThemeMerchant
+    {
+        get => Values.ThemeMerchant;
+        set { Values.ThemeMerchant = value; ValueChanged(); }
+    }
+    public static bool ThemeCamp
+    {
+        get => Values.ThemeCamp;
+        set { Values.ThemeCamp = value; ValueChanged(); }
+    }
+    public static bool ThemeRewards
+    {
+        get => Values.ThemeRewards;
+        set { Values.ThemeRewards = value; ValueChanged(); }
+    }
+    public static bool ThemeEvents
+    {
+        get => Values.ThemeEvents;
+        set { Values.ThemeEvents = value; ValueChanged(); }
+    }
+
     [ConfigSection("CombatFX")]
+    public static bool PresentationLayer
+    {
+        get => Values.PresentationLayer;
+        set { Values.PresentationLayer = value; ValueChanged(); }
+    }
+
     public static bool EnableCardVfx
     {
         get => Values.EnableCardVfx;

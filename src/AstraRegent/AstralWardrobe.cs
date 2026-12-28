@@ -33,6 +33,7 @@ internal static class AstralWardrobe
     {
         if(!GodotObject.IsInstanceValid(screen)||!screen.IsInsideTree()||screen.IsQueuedForDeletion())return;
         try{
+            if(!RegentSkin.Active){Close(screen);return;}
             who??=screen.FindChildren("*","Control",true,false).OfType<NCharacterSelectButton>().FirstOrDefault(x=>x.IsSelected);
             if(who is {IsRandom:false,IsLocked:false,Character:Regent})
                 Windows.GetValue(screen,k=>new OutfitView(k)).Track(who);
@@ -50,7 +51,7 @@ internal static class AstralWardrobe
 
 [HarmonyPatch(typeof(NCharacterSelectScreen),"OnSubmenuOpened")]
 internal static class ReopenAstralWardrobe {
-    [HarmonyPostfix]static void Postfix(NCharacterSelectScreen __instance)=>AstralWardrobe.Update(__instance);
+    [HarmonyPostfix]static void Postfix(NCharacterSelectScreen __instance){MeridianLoad.Prepare(__instance);AstralWardrobe.Update(__instance);}
 }
 [HarmonyPatch(typeof(NCharacterSelectScreen),"OnSubmenuClosed")]
 internal static class CloseAstralWardrobe {
@@ -204,7 +205,7 @@ internal sealed class OutfitView
         if(readyPanel!=null)readyPanel.VisibilityChanged+=Layout;
         if(backstop!=null)backstop.VisibilityChanged+=Layout;
         if(backdrop!=null)backdrop.Resized+=Layout;
-        AstraSettings.Changed+=Sync;
+        AstraSettings.Applied+=UpdateSelection;
         foreach(var btn in picks)btn.FocusEntered+=()=>panel.QueueRedraw();
         panel.GuiInput+=ev=>{if(ev is InputEventMouseButton m&&m.Pressed)SetZoom(false);};
     }
@@ -213,7 +214,7 @@ internal sealed class OutfitView
         if(disposed)return;
         Track(null);
         root.Hide();
-        disposed=true;AstraSettings.Changed-=Sync;
+        disposed=true;AstraSettings.Applied-=UpdateSelection;
         if(GodotObject.IsInstanceValid(parent)){
             parent.Resized-=Layout;
             if(GodotObject.IsInstanceValid(remote))remote!.VisibilityChanged-=Layout;
@@ -238,6 +239,7 @@ internal sealed class OutfitView
 
     bool MatchesSelection()
     {
+        if(!RegentSkin.Active)return false;
         // A custom picker can update the lobby without clicking the native
         // button. Neither a stale Regent button nor a teammate is sufficient.
         if(!Live(tracked)||!tracked!.IsSelected||tracked.IsRandom||tracked.IsLocked||tracked.Character is not Regent||
@@ -252,20 +254,23 @@ internal sealed class OutfitView
         if(!disposed&&Live(root)&&root.Visible&&(!selected||blockInput||!MatchesSelection()))root.Hide();
     }
 
+    readonly MeridianSlot meridian=new();
+    bool starPanel, lastTheme;
     void CheckSelection()
     {
         if(disposed)return;
-        bool active=MatchesSelection();
+        if(lastTheme!=MoonInterface.ThemeOn){lastTheme=MoonInterface.ThemeOn;starPanel=false;SetZoom(false);if(selected)Sync();else Layout();} bool active=MatchesSelection();
+        meridian.Sync(parent, active ? parent.GetNodeOrNull<Control>(RegentScene) : null);
         if(active==selected)return;
         selected=active;
-        parent.SetMeta("astra_outfit",active);
-        if(!active){
+        // MeridianSlot controls the old movie only when fallback is needed.
+        if(!active){starPanel=false;
             root.Hide();
             hoverPreview=false;
             SetZoom(false);
             return;
         }
-        SetupCard();
+        // The real preview is created in Sync once the panel is requested.
         Sync();
     }
 
@@ -273,13 +278,13 @@ internal sealed class OutfitView
     {
         if(!selected||blockInput||!MatchesSelection())return;
         SetZoom(false);
-        if(compact)partyOpen=!partyOpen;
+        if(compact)partyOpen=!partyOpen; else if(MoonInterface.ThemeOn)starPanel=!starPanel;
         else{
             var cfg=AstraSettings.Current;
             cfg.HideSelectControls=!cfg.HideSelectControls;
             AstraSettings.Save();
         }
-        reveal.ReleaseFocus();
+        reveal.ReleaseFocus(); if(MoonInterface.ThemeOn){Sync();return;}
         Layout();
     }
     void Advance(int section,int dir)
@@ -287,10 +292,10 @@ internal sealed class OutfitView
         if(!selected||disposed||blockInput||!root.IsVisibleInTree()||!MatchesSelection())return;
         var cfg=AstraSettings.Current;
         if(section==0){
-            int modelId=cfg.EnableCombatModel?cfg.CombatModelStyle:2;
+            int modelId=cfg.CharacterLayer&&cfg.EnableCombatModel?cfg.CombatModelStyle:2;
             int v=(modelId+3+dir)%3;
             cfg.EnableCombatModel=v!=2;
-            if(v<2)cfg.CombatModelStyle=v;
+            if(v<2){cfg.CharacterLayer=true;cfg.CombatModelStyle=v;}
         }else if(section==1)cfg.CardArtStyle=CardArtStyles.Next(cfg.CardArtStyle,dir);
         else cfg.CardFrameStyle=(Math.Clamp(cfg.CardFrameStyle,0,2)+3+dir)%3;
         AstraSettings.NotifyChanged();
@@ -314,16 +319,19 @@ internal sealed class OutfitView
             fallback.Visible=true;GD.PrintErr("ASTRA_SELECT card sample: "+e.Message);
         }
     }
+    void UpdateSelection(ModuleArea areas){
+        if((areas&(ModuleArea.Characters|ModuleArea.Art|ModuleArea.Frames|ModuleArea.Presentation|ModuleArea.Theme|ModuleArea.Wardrobe))!=0)Sync();
+    }
     void Sync()
     {
         if(disposed||!selected||!Live(root))return;
         var cfg=AstraSettings.Current;
         bool zh=Zh;
-        speed.Refresh();
+        if(MoonInterface.ThemeOn && !starPanel && !partyOpen && remote?.Visible!=true){Layout();return;} SetupCard(); speed.Refresh();
         title.Text=zh?"外观搭配":"Appearance";
         string[] captions=zh?["模型","卡面","卡框"]:["Model","Art","Frame"];
         var choice=CardArtStyles.Lookup(cfg.CardArtStyle);
-        var character=cfg.EnableCombatModel?cfg.CombatModelStyle:2;
+        var character=cfg.CharacterLayer&&cfg.EnableCombatModel?cfg.CombatModelStyle:2;
         string[] names=zh?["工坊经典","月辉王座 HD","原版储君"]:["Classic","Moon Throne HD","Regent"];
         string[] borders=zh?["星夜靛蓝","月白星银","储君原版"]:["Midnight Indigo","Moon Silver","Original"];
         bool artAvailable=ResourceLoader.Exists("res://astra_regent_cards/seven_stars.png");
@@ -344,18 +352,7 @@ internal sealed class OutfitView
         if(character!=modelId||model.Texture==null){
             modelId=character;model.Texture=ModelImage(character);
             model.Modulate=Colors.White;
-            if(modelId!=2){
-                const string silhouette="""
-                    shader_type canvas_item;
-                    render_mode unshaded;
-                    void fragment(){
-                      vec4 paint=texture(TEXTURE,UV);
-                      float a=smoothstep(.018,.097,length(paint.rgb-vec3(19.,22.,39.)/255.));
-                      COLOR=vec4(paint.rgb,a*paint.a);
-                    }
-                    """;
-                model.Material=PortraitMaterial??=new ShaderMaterial{Shader=new Shader{Code=silhouette}};
-            }else model.Material=null;
+            model.Material=modelId!=2?ModelCutout():null;
         }
         if(previousArt!=cfg.CardArtStyle||previousFrame!=cfg.CardFrameStyle){
             previousArt=cfg.CardArtStyle;previousFrame=cfg.CardFrameStyle;
@@ -367,16 +364,29 @@ internal sealed class OutfitView
         Layout();panel.QueueRedraw();
     }
     static ShaderMaterial? PortraitMaterial;
-    Texture2D? ModelImage(int id)
+    internal static ShaderMaterial ModelCutout()
     {
-        if(models[id]!=null)return models[id];
-        if(id==2)return models[id]=ResourceLoader.Load<Texture2D>("res://images/packed/character_select/char_select_regent.png");
+        const string silhouette="""
+            shader_type canvas_item;
+            render_mode unshaded;
+            void fragment(){
+              vec4 paint=texture(TEXTURE,UV);
+              float a=smoothstep(.018,.097,length(paint.rgb-vec3(19.,22.,39.)/255.));
+              COLOR=vec4(paint.rgb,a*paint.a);
+            }
+            """;
+        return PortraitMaterial??=new ShaderMaterial{Shader=new Shader{Code=silhouette}};
+    }
+    Texture2D? ModelImage(int id)=>models[id]??=LoadModelImage(id);
+    internal static Texture2D? LoadModelImage(int id)
+    {
+        if(id==2)return ResourceLoader.Load<Texture2D>("res://images/packed/character_select/char_select_regent.png");
         string path="res://astra_regent/observatory/"+(id==0?"classic":"hd")+".png";
         if(!GFile.FileExists(path))return null;
         using var im=Image.CreateEmpty(1,1,false,Image.Format.Rgba8);
         if(im.LoadPngFromBuffer(GFile.GetFileAsBytes(path))!=Error.Ok)return null;
         im.GenerateMipmaps();
-        return models[id]=ImageTexture.CreateFromImage(im);
+        return ImageTexture.CreateFromImage(im);
     }
     void SetZoom(bool value)
     {
@@ -418,7 +428,7 @@ internal sealed class OutfitView
         float top=backdrop!=null?backdrop.GlobalPosition.Y:321f;
         if(top<230||top>vp.Y*.6f)top=321f+(vp.Y-1080f)*.5f;
         root.Position=new Vector2(left,Math.Max(14f,top-266f));
-        bool expanded=compact?partyOpen:!AstraSettings.Current.HideSelectControls;
+        bool expanded=compact?partyOpen:MoonInterface.ThemeOn?starPanel:!AstraSettings.Current.HideSelectControls;
         panel.Visible=expanded;
         reveal.Visible=true;
         float shift=0;
@@ -432,7 +442,7 @@ internal sealed class OutfitView
             reveal.Size=new Vector2(266,56);
             reveal.Text=expanded?(Zh?"收起外观":"Close panel"):(Zh?"外观搭配":"Appearance");
         }else{
-            reveal.Position=expanded?new Vector2(295,10):new Vector2(0,top-68-root.Position.Y);
+            reveal.Position=expanded?new Vector2(295,10):new Vector2(MoonInterface.ThemeOn?50:0,(MoonInterface.ThemeOn?top+423:top-68)-root.Position.Y);
             reveal.Size=expanded?new Vector2(105,43):new Vector2(Zh?197:220,54);
             reveal.Text=expanded?(Zh?"隐藏":"Hide"):(Zh?"外观与调速":"Show controls");
         }
@@ -442,9 +452,9 @@ internal sealed class OutfitView
         // Stay below the information / expanded preview. The same space is
         // reserved for the outfit toggle when a party lobby is shown.
         float lower=Math.Max(top+402,backdrop?.GetGlobalRect().End.Y??top+402)+14;
-        speed.Root.Position=new Vector2(-shift,lower-root.Position.Y);
+        speed.FitToWardrobe(!compact && (MoonInterface.ThemeOn || parent.GetNodeOrNull<Control>("AscensionPanel")?.IsVisibleInTree()==true)); speed.Root.Position=new Vector2(-shift,lower-root.Position.Y);
         speed.Root.Visible=expanded && !compact && lower+speed.Root.Size.Y<=vp.Y-158;
-        decor.Visible=expanded&&!compact&&!zoomed;
+        decor.Visible=expanded&&!compact&&!zoomed&&!MoonInterface.ThemeOn;
         decor.Position=new Vector2(.0f,top-root.Position.Y);
         decor.Size=new Vector2(700,backdrop?.Size.Y??402f);
         decor.QueueRedraw();

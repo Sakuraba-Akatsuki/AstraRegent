@@ -1,15 +1,51 @@
 extends Node2D
 # Each cast is attached to the Regent VFX layer. Target coordinates are
 # supplied by real hit callbacks in the same local canvas, including mirrors.
-const COMET := preload("res://astra_regent/vfx/stellar_comet.png")
-const JET := preload("res://astra_regent/vfx/stellar_gamma.png")
-const SUN := preload("res://astra_regent/vfx/stellar_nova.png")
-const CORONA := preload("res://astra_regent/vfx/stellar_halo.png")
-const AURORA := preload("res://astra_regent/vfx/stellar_aurora.png")
-const ION := preload("res://astra_regent/vfx/stellar_ion.png")
-const REMAINS := preload("res://astra_regent/vfx/stellar_remains.png")
-const GLACIER := preload("res://astra_regent/vfx/stellar_world.png")
-const SHELL := preload("res://astra_regent/vfx/stellar_ejecta.png")
+var COMET: Texture2D:
+	get:
+		if COMET == null:
+			COMET = load("res://astra_regent/vfx/stellar_comet.png") as Texture2D
+		return COMET
+var JET: Texture2D:
+	get:
+		if JET == null:
+			JET = load("res://astra_regent/vfx/stellar_gamma.png") as Texture2D
+		return JET
+var SUN: Texture2D:
+	get:
+		if SUN == null:
+			SUN = load("res://astra_regent/vfx/stellar_nova.png") as Texture2D
+		return SUN
+var CORONA: Texture2D:
+	get:
+		if CORONA == null:
+			CORONA = load("res://astra_regent/vfx/stellar_halo.png") as Texture2D
+		return CORONA
+var AURORA: Texture2D:
+	get:
+		if AURORA == null:
+			AURORA = load("res://astra_regent/vfx/stellar_aurora.png") as Texture2D
+		return AURORA
+var ION: Texture2D:
+	get:
+		if ION == null:
+			ION = load("res://astra_regent/vfx/stellar_ion.png") as Texture2D
+		return ION
+var REMAINS: Texture2D:
+	get:
+		if REMAINS == null:
+			REMAINS = load("res://astra_regent/vfx/stellar_remains.png") as Texture2D
+		return REMAINS
+var GLACIER: Texture2D:
+	get:
+		if GLACIER == null:
+			GLACIER = load("res://astra_regent/vfx/stellar_world.png") as Texture2D
+		return GLACIER
+var SHELL: Texture2D:
+	get:
+		if SHELL == null:
+			SHELL = load("res://astra_regent/vfx/stellar_ejecta.png") as Texture2D
+		return SHELL
 const DUST := preload("res://astra_regent/vfx/sig_stardust.png")
 const SKY_CODE := """
 shader_type canvas_item;

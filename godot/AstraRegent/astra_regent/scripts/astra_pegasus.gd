@@ -1,21 +1,21 @@
 extends Node2D
 # Original two-tier flight feathers and a three-link kicking leg.
 # pose() changes only local joints, leaving travel and fade to the director.
-const IMAGES := [
-	preload("res://astra_regent/vfx/sig_pegasus_tail.png"),
-	preload("res://astra_regent/vfx/sig_pegasus_farwing.png"),
-	preload("res://astra_regent/vfx/sig_pegasus_rear.png"),
-	preload("res://astra_regent/vfx/sig_pegasus_haunch.png"),
-	preload("res://astra_regent/vfx/sig_pegasus_folded.png"),
-	preload("res://astra_regent/vfx/sig_pegasus_neck.png"),
-	preload("res://astra_regent/vfx/sig_pegasus_mane.png"),
-	preload("res://astra_regent/vfx/sig_pegasus_head.png"),
-	preload("res://astra_regent/vfx/sig_pegasus_body.png"),
-	preload("res://astra_regent/vfx/sig_pegasus_arm.png"),
-	preload("res://astra_regent/vfx/sig_pegasus_cannon.png"),
-	preload("res://astra_regent/vfx/sig_pegasus_hoof.png"),
-	preload("res://astra_regent/vfx/sig_pegasus_flight.png"),
-	preload("res://astra_regent/vfx/sig_pegasus_wing.png")
+var IMAGES := [
+	load("res://astra_regent/vfx/sig_pegasus_tail.png"),
+	load("res://astra_regent/vfx/sig_pegasus_farwing.png"),
+	load("res://astra_regent/vfx/sig_pegasus_rear.png"),
+	load("res://astra_regent/vfx/sig_pegasus_haunch.png"),
+	load("res://astra_regent/vfx/sig_pegasus_folded.png"),
+	load("res://astra_regent/vfx/sig_pegasus_neck.png"),
+	load("res://astra_regent/vfx/sig_pegasus_mane.png"),
+	load("res://astra_regent/vfx/sig_pegasus_head.png"),
+	load("res://astra_regent/vfx/sig_pegasus_body.png"),
+	load("res://astra_regent/vfx/sig_pegasus_arm.png"),
+	load("res://astra_regent/vfx/sig_pegasus_cannon.png"),
+	load("res://astra_regent/vfx/sig_pegasus_hoof.png"),
+	load("res://astra_regent/vfx/sig_pegasus_flight.png"),
+	load("res://astra_regent/vfx/sig_pegasus_wing.png")
 ]
 const CORNERS := [
 	Vector2(-363,-20), Vector2(-228,-361), Vector2(-344,-14), Vector2(-322,-6),

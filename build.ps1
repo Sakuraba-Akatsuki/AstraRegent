@@ -16,7 +16,7 @@ $workshop = (Resolve-Path -LiteralPath $WorkshopDir).Path
 $archive = (Resolve-Path -LiteralPath $Package).Path
 $expected = (Get-Content -LiteralPath "$PSScriptRoot/docs/SHA256SUMS.txt" -TotalCount 1).Split(' ')[0]
 if ((Get-FileHash -Algorithm SHA256 -LiteralPath $archive).Hash -ne $expected) {
-    throw 'Expected the unmodified AstraRegent-0.4.2.zip from the v0.4.2 release.'
+    throw 'Expected the unmodified AstraRegent-0.6.0.zip from the v0.6.0 release.'
 }
 foreach ($dll in @(
     "$game/data_sts2_windows_x86_64/sts2.dll",
@@ -34,6 +34,9 @@ $out = Join-Path $PSScriptRoot 'build'
 $base = [IO.Directory]::CreateDirectory("$out/base").FullName
 $zip = [IO.Compression.ZipFile]::OpenRead($archive)
 try {
+    # The original DLL is only a source of binary artwork, rigs and recorded audio.
+    $carrier = Join-Path $base 'resource-input.dll'
+    [IO.Compression.ZipFileExtensions]::ExtractToFile($zip.GetEntry('mods/AstraRegent/AstraRegent.dll'), $carrier, $true)
     foreach ($id in $modules) {
         $dir = [IO.Directory]::CreateDirectory("$out/mods/$id").FullName
         $manifest = "$PSScriptRoot/manifests/$id.json"
@@ -49,9 +52,9 @@ try {
     $zip.Dispose()
 }
 
+& dotnet run --project "$PSScriptRoot/tools/ResourceInput" -c Release --no-launch-profile -- $carrier "$PSScriptRoot/tools/embedded.sha256" "$base/embedded"
 & node "$PSScriptRoot/tools/repack.mjs"
 foreach ($id in $modules) {
-    if ($id -eq 'AstraRegentText') { continue }
     $project = "$PSScriptRoot/src/$id"
     & dotnet build "$project/$id.csproj" -c Release --nologo -v:q "-p:GameDir=$game" "-p:WorkshopDir=$workshop"
     Copy-Item -LiteralPath "$project/bin/Release/net9.0/$id.dll" -Destination "$out/mods/$id/$id.dll"

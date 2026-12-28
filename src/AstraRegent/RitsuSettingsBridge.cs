@@ -30,14 +30,28 @@ public sealed class RitsuSettingsBridge
         page.WithTitle(ModSettingsText.Literal("Astra（星穹龙姬）· 储君外观设置"))
             .WithDescription(ModSettingsText.Literal("可单独切换角色外观、战斗特效、卡面、卡框和音效。启用卡面包后，也可在卡牌详情页切换整套插画。"))
             .AddSection("visuals", Visuals)
+            .AddSection("scene_skins", SceneSkins)
             .AddSection("combat_fx", CombatFx)
             .AddSection("ui_frames", UiFrames)
             .AddSection("audio_text", AudioText);
     }
 
+    private void SceneSkins(ModSettingsSectionBuilder sec)
+    {
+        var lang=MegaCrit.Sts2.Core.Localization.LocManager.Instance?.Language??"zhs";
+        sec.WithTitle(ModSettingsText.Literal(ScenePreferences.Section(lang)));
+        foreach(var part in ScenePreferences.Items)
+            sec.AddToggle(part.Key, ModSettingsText.Literal(part.Label(lang)),
+                BoolBind(part.Key,()=>part.Read(AstraSettings.Current),v=>part.Write(AstraSettings.Current,v)),
+                ModSettingsText.Literal(part.Help(lang)));
+    }
+
     private void Visuals(ModSettingsSectionBuilder sec)
     {
-        sec.WithTitle(ModSettingsText.Literal("外观与场景"))
+        sec.WithTitle(ModSettingsText.Literal("角色外观"))
+           .AddToggle("character_layer",ModSettingsText.Literal("龙姬形象总开关"),
+               BoolBind("character_layer",()=>AstraSettings.Current.CharacterLayer,v=>AstraSettings.Current.CharacterLayer=v),
+               ModSettingsText.Literal("保留模型、圣剑、选人、商店与营火角色的分项设置。"))
            .AddToggle("enable_combat_model", ModSettingsText.Literal("启用龙姬战斗模型"),
                BoolBind("enable_combat_model", () => AstraSettings.Current.EnableCombatModel, v => AstraSettings.Current.EnableCombatModel = v),
                ModSettingsText.Literal("关闭后战斗形象切回原版储君。"))
@@ -52,15 +66,18 @@ public sealed class RitsuSettingsBridge
                ModSettingsText.Literal("替换为银白星晶星轨圣剑与旋转天体仪羽翼光环。"))
            .AddToggle("enable_char_select", ModSettingsText.Literal("选人界面星海背景"),
                BoolBind("enable_char_select", () => AstraSettings.Current.EnableCharSelect, v => AstraSettings.Current.EnableCharSelect = v))
-           .AddToggle("enable_rest_site", ModSettingsText.Literal("篝火休息外观"),
+           .AddToggle("enable_rest_site", ModSettingsText.Literal("休息时的玩家立绘"),
                BoolBind("enable_rest_site", () => AstraSettings.Current.EnableRestSite, v => AstraSettings.Current.EnableRestSite = v))
-           .AddToggle("enable_merchant", ModSettingsText.Literal("商店角色外观"),
+           .AddToggle("enable_merchant", ModSettingsText.Literal("商店里的玩家立绘"),
                BoolBind("enable_merchant", () => AstraSettings.Current.EnableMerchant, v => AstraSettings.Current.EnableMerchant = v));
     }
 
     private void CombatFx(ModSettingsSectionBuilder sec)
     {
         sec.WithTitle(ModSettingsText.Literal("战斗演出与特效"))
+           .AddToggle("presentation_layer",ModSettingsText.Literal("战斗演出总开关"),
+               BoolBind("presentation_layer",()=>AstraSettings.Current.PresentationLayer,v=>AstraSettings.Current.PresentationLayer=v),
+               ModSettingsText.Literal("统一停用或恢复出牌特效、特写、斩杀和战败演出。"))
            .AddToggle("enable_card_vfx", ModSettingsText.Literal("出牌星轨特效与拖尾"),
                BoolBind("enable_card_vfx", () => AstraSettings.Current.EnableCardVfx, v => AstraSettings.Current.EnableCardVfx = v))
            .AddChoice("fx_tier", ModSettingsText.Literal("特效画质与亮度档位"),
@@ -123,7 +140,7 @@ public sealed class RitsuSettingsBridge
                    new ModSettingsChoiceOption<int>(6, ModSettingsText.Literal("储君原版")),
                },
                 ModSettingsText.Literal("需启用卡面包。星穹一瞬和高清星穹绘卷各覆盖 95 张牌，卡面与卡框可分开切换。"))
-           .AddToggle("enable_ui_icons", ModSettingsText.Literal("选人头像、顶栏、地图、战斗界面与卡框"),
+           .AddToggle("enable_ui_icons", ModSettingsText.Literal("头像、玩家标记、战斗与遗物图标"),
                BoolBind("enable_ui_icons", () => AstraSettings.Current.EnableUiIcons, v => AstraSettings.Current.EnableUiIcons = v));
     }
 

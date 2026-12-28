@@ -7,6 +7,15 @@ namespace AstraRegent;
 
 public sealed class AstraSettingsData
 {
+    [JsonExtensionData]
+    public Dictionary<string,JsonElement>? Extra { get; set; }
+    // Group preferences never rewrite individual character or animation
+    // choices. Only the values published to the running game are gated.
+    public bool CharacterLayer { get; set; } = true;
+    public bool PresentationLayer { get; set; } = true;
+    public int LastCardArtStyle { get; set; }
+    public int LastCardFrameStyle { get; set; }
+    internal AstraSettingsData Snapshot() => (AstraSettingsData)MemberwiseClone();
     public bool EnableCombatModel { get; set; } = true;
     // 0 retains the existing workshop skin when loading a profile from 0.3.6.
     private int _combatModelStyle;
@@ -30,9 +39,23 @@ public sealed class AstraSettingsData
     public bool HideSelectControls { get; set; }
     public bool EnableRestSite { get; set; } = true;
     public bool EnableMerchant { get; set; } = true;
+    // The room art and its NPC are independently replaceable. The older
+    // EnableMerchant / EnableRestSite flags still refer to the player model.
+    public bool ThemeMap { get; set; } = true;
+    public bool ThemeShop { get; set; } = true;
+    public bool ThemeMerchant { get; set; } = true;
+    public bool ThemeCamp { get; set; } = true;
+    public bool ThemeRewards { get; set; } = true;
+    public bool ThemeEvents { get; set; } = true;
     public bool EnableUiIcons { get; set; } = true;
     public bool EnableSfx { get; set; } = true;
     public int SfxVolume { get; set; } = 85;
+    public bool VoiceEnabled { get; set; } = true;
+    public bool VoiceSubtitles { get; set; } = true;
+    public bool VoiceIdle { get; set; } = true;
+    public bool VoiceShort { get; set; } = true;
+    public int VoiceVolume { get; set; } = 90;
+    public int VoiceChance { get; set; } = 30;
     public bool EnableCustomText { get; set; } = true;
     // Keep writing the original toggle for older builds and script consumers.
     public bool EnableCustomCards
@@ -67,6 +90,17 @@ public static class AstraSettings
 
     public static AstraSettingsData Current { get; private set; } = new();
     public static event Action? Changed;
+    internal static event Action<ModuleArea>? Applied;
+    private static AstraSettingsData _before = new();
+
+    internal static void Dispatch(ModuleArea areas)
+    {
+        if(areas==ModuleArea.None||Applied==null)return;
+        foreach(Action<ModuleArea> handler in Applied.GetInvocationList()){
+            try{handler(areas);}
+            catch(Exception ex){GD.PrintErr($"[AstraRegent] Module update error ({handler.Method.Name}): {ex.Message}");}
+        }
+    }
 
     private static readonly JsonSerializerOptions JsonOpts = new()
     {
@@ -117,6 +151,11 @@ public static class AstraSettings
             GD.PrintErr($"[AstraRegent] Settings load failed: {ex.Message}");
             Current = new AstraSettingsData();
         }
+        finally
+        {
+            Normalize(Current);
+            _before=Current.Snapshot();
+        }
     }
 
     private static AstraSettingsData ReadSettings(string text, out bool cardsOnly)
@@ -132,10 +171,21 @@ public static class AstraSettings
         cardsOnly = hasCardPreference && json.Count == 0;
         var loaded = json.Deserialize<AstraSettingsData>(JsonOpts)!;
         loaded.CardArtStyle = style;
+        // Old versions tied the detailed indigo frame to the icon switch.
+        // Preserve a previously hidden frame on the first migration only.
+        MigrateFrames(json,loaded);
         Normalize(loaded);
         return loaded;
     }
 
+    private static void MigrateFrames(JsonObject json,AstraSettingsData settings)
+    {
+        if(!json.ContainsKey(nameof(AstraSettingsData.LastCardFrameStyle)) &&
+            !settings.EnableUiIcons && settings.CardFrameStyle==0)
+            settings.CardFrameStyle=2;
+    }
+
+    internal static bool LastSaveSucceeded { get; private set; }=true;
     public static void Save()
     {
         try
@@ -143,10 +193,14 @@ public static class AstraSettings
             var path = ResolveSettingsPath();
             var dir = Path.GetDirectoryName(path);
             if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
-            File.WriteAllText(path, JsonSerializer.Serialize(Current, JsonOpts));
+            var temp=path+"."+System.Environment.ProcessId+".tmp";
+            File.WriteAllText(temp,JsonSerializer.Serialize(Current,JsonOpts));
+            File.Move(temp,path,true);
+            LastSaveSucceeded=true;
         }
         catch (Exception ex)
         {
+            LastSaveSucceeded=false;
             GD.PrintErr($"[AstraRegent] Settings save failed: {ex.Message}");
         }
     }
@@ -154,7 +208,10 @@ public static class AstraSettings
     public static void NotifyChanged()
     {
         Normalize(Current);
+        var changes=ModulePolicy.Changes(_before,Current);
+        _before=Current.Snapshot();
         Save();
+        Dispatch(changes);
         Changed?.Invoke();
     }
 
@@ -162,10 +219,16 @@ public static class AstraSettings
     {
         data.FxTier = Math.Clamp(data.FxTier, 0, 2);
         data.CardFrameStyle = Math.Clamp(data.CardFrameStyle, 0, 2);
+        if(data.CardFrameStyle!=2)data.LastCardFrameStyle=data.CardFrameStyle;
+        else data.LastCardFrameStyle=Math.Clamp(data.LastCardFrameStyle,0,1);
+        if(data.CardArtStyle!=CardArtStyles.Vanilla)data.LastCardArtStyle=data.CardArtStyle;
+        else if(data.LastCardArtStyle!=5)data.LastCardArtStyle=CardArtStyles.Default;
         data.KillShowMinDamage = Math.Clamp(data.KillShowMinDamage, 0, 300);
         data.KillShowSpeedPct = data.KillShowSpeedPct switch { 125 => 125, 150 => 150, _ => 100 };
         data.KillShowReportSeconds = Math.Clamp(data.KillShowReportSeconds, 2, 10);
         data.SfxVolume = Math.Clamp(data.SfxVolume, 10, 130);
+        data.VoiceVolume = Math.Clamp(data.VoiceVolume, 0, 130);
+        data.VoiceChance = Math.Clamp(data.VoiceChance, 0, 100);
         data.OrbScalePct = Math.Clamp(data.OrbScalePct, 60, 160);
         data.StarScalePct = Math.Clamp(data.StarScalePct, 60, 160);
     }
@@ -197,6 +260,7 @@ public static class AstraSettings
             }
             var prefs = JsonNode.Parse(json.RootElement.GetRawText(), new JsonNodeOptions { PropertyNameCaseInsensitive = true })!.AsObject();
             restored.CardArtStyle = CardArtStyles.Read(prefs["CardArtStyle"]?.ToString(), prefs["EnableCustomCards"]?.ToString());
+            MigrateFrames(prefs,restored);
             Normalize(restored);
             Current = restored;
             GD.Print("[AstraRegent] Imported previous menu settings into standalone JSON.");
@@ -218,25 +282,25 @@ public static class AstraSettings
         var c = Current;
         return new Godot.Collections.Dictionary
         {
-            ["enable_combat_model"] = c.EnableCombatModel,
+            ["enable_combat_model"] = c.CharacterLayer && c.EnableCombatModel,
             ["combat_model_style"] = c.CombatModelStyle,
-            ["enable_sovereign_blade"] = c.EnableSovereignBlade,
-            ["enable_card_vfx"] = c.EnableCardVfx,
+            ["enable_sovereign_blade"] = c.CharacterLayer && c.EnableSovereignBlade,
+            ["enable_card_vfx"] = c.PresentationLayer && c.EnableCardVfx,
             ["regentfx_compat"] = c.RegentFxCompat,
             ["fx_tier"] = c.FxTier,
-            ["enable_cutin"] = c.EnableCutin,
-            ["enable_kill_show"] = c.EnableKillShow,
+            ["enable_cutin"] = c.PresentationLayer && c.EnableCutin,
+            ["enable_kill_show"] = c.PresentationLayer && c.EnableKillShow,
             ["kill_show_min_damage"] = c.KillShowMinDamage,
             ["kill_show_speed_pct"] = c.KillShowSpeedPct,
             ["kill_show_report_seconds"] = c.KillShowReportSeconds,
-            ["enable_death_show"] = c.EnableDeathShow,
+            ["enable_death_show"] = c.PresentationLayer && c.EnableDeathShow,
             ["enable_energy_orb"] = c.EnableEnergyOrb,
             ["enable_star_counter"] = c.EnableStarCounter,
             ["enable_ui_drag_zoom"] = c.EnableUiDragZoom,
             ["card_frame_style"] = c.CardFrameStyle,
-            ["enable_char_select"] = c.EnableCharSelect,
-            ["enable_rest_site"] = c.EnableRestSite,
-            ["enable_merchant"] = c.EnableMerchant,
+            ["enable_char_select"] = c.CharacterLayer && c.EnableCharSelect,
+            ["enable_rest_site"] = c.CharacterLayer && c.EnableRestSite,
+            ["enable_merchant"] = c.CharacterLayer && c.EnableMerchant,
             ["enable_ui_icons"] = c.EnableUiIcons,
             ["enable_sfx"] = c.EnableSfx,
             ["sfx_volume"] = c.SfxVolume,

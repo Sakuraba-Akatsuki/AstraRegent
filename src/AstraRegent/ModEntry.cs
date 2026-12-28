@@ -22,13 +22,15 @@ public static class ModEntry
         if (_initialized) return;
         _initialized = true;
 
-        GD.Print($"[AstraRegent] Initializing GPT-6.2 Astra (星穹龙姬) Regent Skin Mod v{ContentVersion}...");
+        GD.Print($"[AstraRegent] Initializing Astra (星穹龙姬) Regent Skin Mod v{ContentVersion}...");
         AstraSettings.Load();
 
         try
         {
+            RegentSkin.Bind();
             _harmony = new Harmony("com.astraregent.skin");
             _harmony.PatchAll(typeof(ModEntry).Assembly);
+            VoiceSystem.Bind(_harmony);
         }
         catch (Exception ex)
         {
@@ -36,7 +38,7 @@ public static class ModEntry
         }
 
         // Optional settings hosts can initialize in either order. Only bind on the main thread.
-        AstraSettings.Changed += SyncAllNow;
+        AstraSettings.Applied += ApplyModules;
         Callable.From(AttachToSceneTree).CallDeferred();
     }
 
@@ -56,9 +58,13 @@ public static class ModEntry
                 _scriptSetter = Callable.From<string, Variant>(OnScriptSettingChanged);
                 _hasScriptSetter = true;
                 tree.ProcessFrame += OnProcessFrame;
+                RegentSkin.Poll(tree,SyncSkin);
+                MoonInterface.Attach(tree);
+            VoiceSystem.Attach(tree);
 
                 AstraBridgeLoader.TryLoadAll();
-                SyncAllNow();
+                ApplyModules(ModuleArea.All);
+                _seen=Available();
                 GD.Print("[AstraRegent] Standalone Regent replacement enabled.");
             }
         }
@@ -68,9 +74,17 @@ public static class ModEntry
         }
     }
 
+    private static void SyncSkin()=>ApplyModules(ModuleArea.All);
+
     private static void OnProcessFrame()
     {
+        if (RegentSkin.Managed && Engine.GetMainLoop() is SceneTree live)
+        {
+            if (!RegentSkin.Poll(live,SyncSkin)) return;
+            RegentSkin.SyncModel(live.Root);
+        }
         ulong now = Time.GetTicksMsec();
+        RunTextures.Poll(now);
         if (now >= _nextPollMs)
         {
             _nextPollMs = now + 220;
@@ -82,35 +96,44 @@ public static class ModEntry
             _nextBridgeMs = now + 1000;
             _bridgeAttempts++;
             AstraBridgeLoader.TryLoadAll();
-            SyncAllNow();
+            // A resource pack may have mounted after the core. Only bind
+            // newly present resources; don't re-apply an unrelated skin.
+            var present=Available();
+            var added=present&~_seen;
+            _seen=present;
+            if(added!=0)ApplyModules(added);
         }
     }
 
     private static void OnScriptSettingChanged(string key, Variant value)
     {
-        AstraSettings.SetFromScript(key, value);
+        if(RegentSkin.Active)AstraSettings.SetFromScript(key, value);
     }
 
-    private static void SyncAllNow()
+    static ModuleArea _seen;
+    private static ModuleArea Available()=>
+        (ModulePolicy.ArtPresent?ModuleArea.Art:0)|
+        (ModulePolicy.ExtraIconsPresent?ModuleArea.Icons:0)|
+        (ModulePolicy.TextPresent&&MegaCrit.Sts2.Core.Localization.LocManager.Instance!=null?ModuleArea.Text:0);
+
+    private static void ApplyModules(ModuleArea areas)
     {
-        try
-        {
-            if (Engine.GetMainLoop() is not SceneTree tree || tree.Root == null) return;
-            var root = tree.Root;
-
-            root.SetMeta("astra_regent_settings", AstraSettings.ToGodotDict());
-            if (_hasScriptSetter)
-                root.SetMeta("astra_regent_set_cb", _scriptSetter);
-
-            AstraUiTextures.Refresh(root, true);
-            AstraRelicAndIconPatch.Refresh(root, true);
-            AstraCardPortraitPatch.Refresh(root);
-            AstraVisualAndTextSync.ApplyCardFrame();
-            AstraVisualAndTextSync.ApplyLocalization();
+        if(!RegentSkin.Active)return;
+        if (Engine.GetMainLoop() is not SceneTree tree || tree.Root == null) return;
+        var root=tree.Root;
+        void Update(ModuleArea target,Action task){
+            if((areas&target)==0)return;
+            try{task();}
+            catch(Exception ex){GD.PrintErr($"[AstraRegent] Failed module {target}: {ex.Message}");}
         }
-        catch (Exception ex)
-        {
-            GD.PrintErr($"[AstraRegent] Sync error: {ex}");
-        }
+        Update(ModuleArea.Script,()=>{
+            root.SetMeta("astra_regent_settings",AstraSettings.ToGodotDict());
+            if(_hasScriptSetter)root.SetMeta("astra_regent_set_cb",_scriptSetter);
+        });
+        Update(ModuleArea.Icons,()=>AstraUiTextures.Refresh(root,true));
+        Update(ModuleArea.Icons,()=>AstraRelicAndIconPatch.Refresh(root,true));
+        Update(ModuleArea.Art,()=>AstraCardPortraitPatch.Refresh(root));
+        Update(ModuleArea.Frames,AstraVisualAndTextSync.ApplyCardFrame);
+        Update(ModuleArea.Text,AstraVisualAndTextSync.ApplyLocalization);
     }
 }

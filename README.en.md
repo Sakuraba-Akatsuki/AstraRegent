@@ -1,55 +1,53 @@
 # Astra · Regent skin for Slay the Spire 2
 
-[简体中文](README.md) · **[Download v0.4.2 for Windows](https://github.com/Sakuraba-Akatsuki/AstraRegent/releases/download/v0.4.2/AstraRegent-0.4.2.zip)** · [Steam Workshop](https://steamcommunity.com/sharedfiles/filedetails/?id=3854831271) · [Release notes](docs/CHANGELOG-0.4.2.txt) · [Build from source](docs/BUILD.md)
+[简体中文](README.md) · **[Download v0.6.0 for Windows](https://github.com/Sakuraba-Akatsuki/AstraRegent/releases/download/v0.6.0/AstraRegent-0.6.0.zip)** · [Steam Workshop](https://steamcommunity.com/sharedfiles/filedetails/?id=3854831271) · [Watch the trailer](https://github.com/Sakuraba-Akatsuki/AstraRegent/releases/download/v0.6.0/AstraRegent-0.6.0-Trailer.mp4) · [Release notes](docs/CHANGELOG-0.6.0.txt) · [Build from source](docs/BUILD.md)
 
-> “This anomaly is missing from my star chart.”
+A cosmetic overhaul of the Regent by **樱庭晓 (Sakuraba-Akatsuki)**. No required mods. Cards, combat rules and rewards are unchanged. Pick the Regent and tap the astrolabe in Astra's hand.
 
-![Astra on the character selection screen](docs/previews/01-Astra.jpg)
+![Astra's interactive portrait and bilingual captions](docs/previews/14-Regent.jpg)
 
-Astra is a cosmetic overhaul of the Regent by **樱庭晓 (Sakuraba-Akatsuki)**. No other mods are required. Gameplay and card values stay the same.
+## 0.6.0 · A new interface
 
-## 0.4.2 · Moon Throne HD, character selection and card fixes
+**The default is Regent only.** Press **Shift + U** to switch to All characters for the cloud stairway and five mode entrances in the trailer. You can also choose the scope in the interface theme settings. U toggles the theme. Existing preferences are kept. If RitsuLib's main menu scrolling takes over the title screen, try turning off that option.
 
-This update keeps version 0.4.2. If you installed the first build, let Steam update it or download the new archive above. The matching source is [v0.4.2-moonlight](https://github.com/Sakuraba-Akatsuki/AstraRegent/tree/v0.4.2-moonlight).
+- A new main menu, character selector, HUD, pause and settings screens. Mix character models, card art and frames. Toggle the map, shop, merchant, campsite, loot and event themes individually.
+- Each act has its own sky. Gold marks the current room and teal marks reachable exits. Choose the soft effects preset for still scenery.
+- Scrollable event journal, large loot previews, skippable chest opening, lakeside campsites and a dragon-fired forge.
+- Optional Skin Changer integration, improvements to asset loading and fixes for stale card art and titles, map legend movement and chest ghosting.
 
-- Colorless Powers and other cards without unique animations now keep Astra on her HD throne. When an attack costs her HP, she recoils, spreads her wings and raises her arm. Consecutive hits flow into one another.
-- Astra keeps her throne in the shop. At rest sites she sits on a log, watches a spark in her palm and folds her wings. Both scenes retain their own appearance toggles.
-
-- Switching to another character or Random hides Astra's appearance and finisher controls.
-- On the solo character screen, click [Hide](docs/previews/11-Speed-Select.png) beside Appearance to collapse the controls. Click [Show controls](docs/previews/13-Show-Controls.png) to restore them. Your preference is saved and the portrait stays animated.
-- Fixed Astra's frames, titles and decorations appearing over another character's cards in a later run. Card previews also refresh their text and costs when the displayed card changes. The existing silver frame behavior for Colorless cards stays the same.
-
-[Full 0.4.2 release notes](docs/CHANGELOG-0.4.2.txt)
-
-## 0.4.1 · Finisher speed and model fix
-
-Choose **1×, 1.25× or 1.5×** [below the character description](docs/previews/11-Speed-Select.png). During a solo run, click [Finisher to the left of the map](docs/previews/12-Speed-Battle.png). Pick a speed, click elsewhere or press Esc to close the controls. Your choice saves automatically and applies to the next finisher.
-
-For the full animation with a shorter wait, keep **1×** and change the results timer from 10 to **3 seconds** in Game Settings. You can choose any duration from 2 to 10 seconds. This update also fixes a brief switch to the Classic model when finishing or skipping a cutscene with Moon Throne HD. [Release notes](docs/CHANGELOG-0.4.1.txt)
-
-## 0.4.0 · Moon Throne HD
-
-Select the Regent to see Astra’s animated portrait. Use the **Appearance** arrows to choose a battle model, card art and frames independently. Click the thumbnail for a larger preview. The game saves each choice automatically.
-
-| Appearance | Choices |
+| Act I map | Settings |
 | --- | --- |
-| Battle model | Classic, Moon Throne HD, original Regent |
-| Card art | Stellar Moment, Star Scroll HD, original art |
-| Card frame | Midnight Indigo, Moon Silver, original frame |
+| ![Cloud dragon and route markers](docs/previews/16-StarMap.jpg) | ![Module and scene controls](docs/previews/15-Settings.jpg) |
 
-Moon Throne HD gives Astra a side-facing seat on a crescent throne. Play Big Bang to see her take flight, glide and fold her wings as she lands.
+## Hear Astra speak
 
-**0.4.0 update · Stardust**  On defeat, Astra closes her eyes and dissolves into stardust. Her empty throne fades a moment later. Turn off Defeat effects to leave the throne in place. Classic retains its existing animation. You can update from the initial 0.4.0 build without changing your appearance settings.
+Solo play includes **859 English voice lines** with bilingual captions. The selection model has lip sync. Touch her astrolabe, horns, face, wings or tail. Wait for each wing reply before tapping again to hear all six, or tap a cheek three times quickly.
+
+Regular battle chatter defaults to 30%, with a minimum interval of 12 seconds and up to three lines per minute. Critical health and boss phase reactions take priority. Finishers keep their original effects. Open Sound effects to adjust voice volume, frequency and captions.
+
+## Qwen's shop
+
+| A welcome at the door | A look at the shelves |
+| --- | --- |
+| ![Qwen welcomes Astra](docs/previews/17-Counter.jpg) | ![Cards behind the fan](docs/previews/18-Qwen.jpg) |
+
+Qwen speaks Chinese and Astra replies in English. A solo visit rolls once for dialogue, using the configured frequency. Three stories span twelve exchanges. A visit follows one story from greeting to browsing, first purchase and departure. Browsing again does not reroll the story. Skipping a purchase skips the sale line.
+
+## Appearance and effects
+
+Choose Classic, Moon Throne HD or the original Regent as your combat model. Pick artwork and frames independently. The combat effects menu controls finisher speed, damage threshold and report duration. Settings are also accessible from pause.
 
 ## Install
 
-Subscribe on Steam Workshop or download `AstraRegent-0.4.2.zip` above (382.4 MB). The GitHub *Code → Download ZIP* archive contains source files only.
+Subscribe on Steam Workshop or download `AstraRegent-0.6.0.zip` above (672.1 MB). The GitHub *Code → Download ZIP* archive contains source files only.
 
 1. Quit the game. Move any old Astra folders outside the game’s `mods` directory for safekeeping.
 2. Extract the download and copy the four folders inside `mods` to `Slay the Spire 2/mods/`. Check that you have `mods/AstraRegent/AstraRegent.json`.
 3. Enable the modules you want, restart the game and choose the Regent. Use a single copy of each module and only one full Regent replacement at a time.
 
 [Detailed setup guide in Chinese](docs/INSTALL.txt) · [SHA-256](docs/SHA256SUMS.txt) · [Releases](https://github.com/Sakuraba-Akatsuki/AstraRegent/releases)
+
+**Replace all four folders together. The text module now has a DLL.** Tested in solo play on Windows v0.115.0. Live Steam multiplayer remains unverified.
 
 ## Two skies for each card
 
@@ -87,6 +85,8 @@ In co-op, hover to see a teammate’s portrait. This release targets Windows v0.
 | [AstraRegentText](godot/AstraRegentText/) | Character descriptions, dialogue and seven Epoch stories in Simplified Chinese |
 
 ## Code and credits
+
+Voices were synthesized with BreezeBlue using Lindstrom for Astra and 灵动汐语 for Qwen. The mod uses local recordings.
 
 [Build instructions](docs/BUILD.md) · [C#](src/) · [Godot](godot/) · [Full credits and asset terms](docs/CREDITS.txt)
 

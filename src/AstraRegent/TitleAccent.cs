@@ -1,5 +1,6 @@
 using Godot;
 using HarmonyLib;
+using MegaCrit.Sts2.Core.Entities.Cards;
 using MegaCrit.Sts2.Core.Nodes.Cards;
 
 namespace AstraRegent;
@@ -13,7 +14,18 @@ internal static partial class RoyalCardFrame
         [HarmonyPostfix, HarmonyPriority(Priority.Last)]
         static void AfterTitle(NCard __instance)
         {
-            if (Skins.TryGetValue(__instance, out var skin)) skin.SyncTitleAccent();
+            if (Skins.TryGetValue(__instance, out var skin) && __instance.Model is { } model)
+            {
+                var levelChanged = skin.LastTitleLevel is int previous && previous != model.CurrentUpgradeLevel;
+                skin.SyncTitle(model);
+                // A title-only host update may change the upgrade level in place.
+                // A normal UpdateVisuals cancels this deferred fallback in its postfix.
+                if (levelChanged && __instance.DisplayingPile == PileType.None && __instance.IsInsideTree())
+                {
+                    var ticket = PendingPreviews.GetValue(__instance, static _ => new object());
+                    QueuePreviewRefresh(__instance, ticket);
+                }
+            }
         }
     }
 
@@ -21,6 +33,7 @@ internal static partial class RoyalCardFrame
     {
         static readonly NodePath AccentPath = new("MintyUpgradeAccent");
         Label? _nativeAccent;
+        int _accentTint = -1;
 
         public void SyncTitleAccent()
         {
@@ -29,14 +42,19 @@ internal static partial class RoyalCardFrame
             // SelfModulate on TitleLabel hides only its own glyphs, not its children.
             // Leave Minty's Show/Hide state intact for a return to native frames.
             var accent = _title.GetNodeOrNull<Label>(AccentPath);
-            if (accent == null || accent == _nativeAccent) return;
+            if (accent == null) return;
+            var tint = accent.SelfModulate;
+            if (accent == _nativeAccent && tint.A == 0) return;
+            // The host can recolour or replace this label without refreshing
+            // the rest of the card. Restore its latest tint when we leave.
+            if (_accentTint < 0)
+            {
+                _accentTint = SaveNative(accent, CanvasItem.PropertyName.SelfModulate, tint);
+                _restore.Add(() => { _nativeAccent = null; _accentTint = -1; });
+            }
+            else _native![_accentTint] = tint;
             _nativeAccent = accent;
-            var saved = accent.SelfModulate;
-            accent.SelfModulate = new Color(saved, 0);
-            _restore.Add(() => {
-                if (GodotObject.IsInstanceValid(accent)) accent.SelfModulate = saved;
-                _nativeAccent = null;
-            });
+            if (tint.A != 0) accent.SelfModulate = new Color(tint, 0);
         }
     }
 }

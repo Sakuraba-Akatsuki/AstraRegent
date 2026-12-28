@@ -40,7 +40,7 @@ public static class AstraCardPortraitPatch
 #if ASTRA_CARDS_STANDALONE
     internal static int Style => AstraRegentCards.ModEntry.Style;
 #else
-    internal static int Style => AstraSettings.Current.CardArtStyle;
+    internal static int Style => RegentSkin.Active ? AstraSettings.Current.CardArtStyle : CardArtStyles.Vanilla;
 #endif
 
     internal static void SelectStyle(int style)
@@ -52,7 +52,7 @@ public static class AstraCardPortraitPatch
         if (Engine.GetMainLoop() is SceneTree tree && tree.Root != null) Refresh(tree.Root);
 #else
         AstraSettings.Current.CardArtStyle = style;
-        AstraSettings.NotifyChanged(); // SyncAllNow calls Refresh on the main thread.
+        AstraSettings.NotifyChanged(); // The portrait subscriber refreshes the live cards.
 #endif
     }
 
@@ -177,6 +177,16 @@ public static class AstraCardPortraitPatch
         // A compressed portrait likewise retains its logical .png path after import remapping.
         if (texture is AtlasTexture atlas) texture = atlas.Atlas;
         return texture is CompressedTexture2D compressed ? compressed.LoadPath : texture?.ResourcePath;
+    }
+
+    // Read one small illustration for comparison. Opening a picker must not
+    // change the configured style or repaint a card in the active run.
+    internal static Texture2D? SettingsSample(int style)
+    {
+        EnsureVanillaMap();
+        if (_vanillaMap?.GetValueOrDefault("seven_stars") is not { } card) return null;
+        if (style == VanillaStyle) return TryGetVanillaCardTexture(card, false);
+        return FindPair(style, card.Key) != null ? TryGetAstraCardTexture(style, card.Key, false) : null;
     }
 
     private static VanillaCardInfo? CardInfo(CardModel? model)

@@ -26,8 +26,19 @@ public static class AstraVisualAndTextSync
     private static Dictionary<string, Dictionary<string, string[]>>? _swaps;
     private static bool _scopedTextPack;
 
+    private static Vector3? baseTint, ownTint;
+    private static Vector3 Tint(ShaderMaterial mat)=>new(mat.GetShaderParameter("h").AsSingle(),mat.GetShaderParameter("s").AsSingle(),mat.GetShaderParameter("v").AsSingle());
+    internal static void ReleaseTint(){
+        if(_frameMaterial is {} mat && GodotObject.IsInstanceValid(mat) && baseTint.HasValue && ownTint.HasValue && Tint(mat).IsEqualApprox(ownTint.Value)){
+            mat.SetShaderParameter("h",baseTint.Value.X);
+            mat.SetShaderParameter("s",baseTint.Value.Y);
+            mat.SetShaderParameter("v",baseTint.Value.Z);
+        }
+        baseTint=ownTint=null; _frameMaterial=null; _lastFrameApplied=-1;
+    }
     public static void ApplyCardFrame()
     {
+        if(!RegentSkin.Active)return;
         int wanted = AstraSettings.Current.CardFrameStyle; // 2 = vanilla
         try
         {
@@ -35,6 +46,7 @@ public static class AstraVisualAndTextSync
             if (ResourceLoader.Load(FrameMatPath) is not ShaderMaterial mat) return;
             if (mat == _frameMaterial && wanted == _lastFrameApplied) return;
 
+            if(RegentSkin.Managed && (_frameMaterial!=mat||!baseTint.HasValue))baseTint=Tint(mat);
             switch (wanted)
             {
                 case 0: // 星夜靛蓝 (Astra Default: deep starry indigo + cool silver-violet)
@@ -55,6 +67,7 @@ public static class AstraVisualAndTextSync
             }
             _frameMaterial = mat;
             _lastFrameApplied = wanted;
+            if(RegentSkin.Managed)ownTint=Tint(mat);
         }
         catch (Exception ex)
         {
@@ -65,10 +78,17 @@ public static class AstraVisualAndTextSync
     public static void ApplyLocalization()
     {
         var manager = LocManager.Instance;
+        if(manager!=null)ScenePreferences.Localize(manager);
         if (manager != null && ApplyText(manager) && manager.CultureInfo != null)
         {
             RefreshLocalizedControls(manager);
             RefreshSelectedRegent(manager);
+        }
+        if(RegentSkin.Managed&&manager?.Language=="zhs"&&_swaps!=null&&_swaps.TryGetValue("characters",out var names)
+            &&names.TryGetValue("REGENT.title",out var pair)&&pair.Length==2){
+            var table=manager.GetTable("characters");
+            var current=table.GetRawText("REGENT.title");
+            RegentSkin.RefreshLocalLabel(current,pair[0],pair[1]);
         }
     }
 
@@ -121,7 +141,10 @@ public static class AstraVisualAndTextSync
     private static class LocaleChangedPatch
     {
         [HarmonyPrefix]
-        private static void Prefix(LocManager __instance) => ApplyText(__instance);
+        private static void Prefix(LocManager __instance){
+            ScenePreferences.Localize(__instance);
+            ApplyText(__instance);
+        }
     }
 
     private static bool ApplyText(LocManager manager)
@@ -131,7 +154,7 @@ public static class AstraVisualAndTextSync
         if (_swaps == null) return false;
 
         bool changed = false;
-        bool wantCustom = AstraSettings.Current.EnableCustomText;
+        bool wantCustom = RegentSkin.Active && AstraSettings.Current.EnableCustomText;
         try
         {
             foreach (var (tableName, entries) in _swaps)

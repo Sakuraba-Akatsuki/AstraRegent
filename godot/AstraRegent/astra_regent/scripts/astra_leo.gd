@@ -1,15 +1,15 @@
 extends Node2D
 # Each atlas region is registered to a common coordinates-at-contact frame.
 # Native resolution is 2x. All pose values are driven externally by Zodiac.
-const BODY := preload("res://astra_regent/vfx/sig_leo_body.png")
-const FAR := preload("res://astra_regent/vfx/sig_leo_far.png")
-const FLAMES := preload("res://astra_regent/vfx/sig_leo_flames.png")
-const MANE := preload("res://astra_regent/vfx/sig_leo_mane.png")
-const JAW := preload("res://astra_regent/vfx/sig_leo_jaw.png")
-const FACE := preload("res://astra_regent/vfx/sig_leo_face.png")
-const SHOULDER := preload("res://astra_regent/vfx/sig_leo_shoulder.png")
-const ARM := preload("res://astra_regent/vfx/sig_leo_arm.png")
-const PAW := preload("res://astra_regent/vfx/sig_leo_paw.png")
+var BODY: Texture2D = load("res://astra_regent/vfx/sig_leo_body.png") as Texture2D
+var FAR: Texture2D = load("res://astra_regent/vfx/sig_leo_far.png") as Texture2D
+var FLAMES: Texture2D = load("res://astra_regent/vfx/sig_leo_flames.png") as Texture2D
+var MANE: Texture2D = load("res://astra_regent/vfx/sig_leo_mane.png") as Texture2D
+var JAW: Texture2D = load("res://astra_regent/vfx/sig_leo_jaw.png") as Texture2D
+var FACE: Texture2D = load("res://astra_regent/vfx/sig_leo_face.png") as Texture2D
+var SHOULDER: Texture2D = load("res://astra_regent/vfx/sig_leo_shoulder.png") as Texture2D
+var ARM: Texture2D = load("res://astra_regent/vfx/sig_leo_arm.png") as Texture2D
+var PAW: Texture2D = load("res://astra_regent/vfx/sig_leo_paw.png") as Texture2D
 
 const WRIST := Vector2(190.,72.)
 const ELBOW := Vector2(48.,95.)

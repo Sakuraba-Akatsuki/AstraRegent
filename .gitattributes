@@ -4,3 +4,4 @@ godot/** -text
 manifests/** -text
 docs/*.txt -text
 docs/previews/*.jpg binary
+src/AstraRegent/Shaders/** -text

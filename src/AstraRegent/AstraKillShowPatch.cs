@@ -95,8 +95,8 @@ internal static partial class AstraKillShowPatch
         && !show.IsQueuedForDeletion() && show.Visible;
 
     private static bool Enabled(ICombatState combat) =>
-        combat.Players.Count == 1 && RunManager.Instance.IsSingleplayerOrFakeMultiplayer &&
-        AstraSettings.Current.EnableKillShow &&
+        RegentSkin.Active && combat.Players.Count == 1 && RunManager.Instance.IsSingleplayerOrFakeMultiplayer &&
+        ModulePolicy.Finishers &&
         SaveManager.Instance.PrefsSave.FastMode != FastModeType.Instant &&
         NCombatRoom.Instance is { Mode: CombatRoomMode.ActiveCombat };
 
@@ -108,6 +108,7 @@ internal static partial class AstraKillShowPatch
     {
         if (!ReferenceEquals(_activeShow, show)) return;
         _activeShow = null;
+        VoiceSystem.EndShow();
         string? music = _deferredMusic;
         var parameters = DeferredMusicParams.ToArray();
         _deferredMusic = null;
@@ -237,6 +238,7 @@ internal static partial class AstraKillShowPatch
     private static void Start(Prepared p)
     {
         _activeShow = p.Show;
+        VoiceSystem.BeginShow();
         if (p.Forecast!=null && p.Show.HasMethod("reserve_opening"))
             p.Show.Call("reserve_opening", p.Director, p.Info);
         else
@@ -386,7 +388,7 @@ internal static partial class AstraKillShowPatch
             CurrentBatch.Value = new DamageBatch(totals, power)
             {
                 PrimaryAtStart = dealer.CombatState is { } state && state.Players.Count == 1 &&
-                    AstraSettings.Current.EnableKillShow
+                    ModulePolicy.Finishers
                     ? state.Enemies.Where(x => x.IsPrimaryEnemy && x.IsAlive).ToArray()
                     : []
             };

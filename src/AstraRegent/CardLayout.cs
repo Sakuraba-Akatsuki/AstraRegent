@@ -55,6 +55,7 @@ internal static partial class RoyalCardFrame
                     Name="AstraSilhouette",MouseFilter=Control.MouseFilterEnum.Ignore,
                     Material=new ShaderMaterial{Shader=shader}, Size=new Vector2(340,462)
                 };
+                RegisterLayer(_outline);
                 native.AddChild(_outline);
             }
             var mat=(ShaderMaterial)_outline.Material!;
@@ -103,6 +104,7 @@ internal static partial class RoyalCardFrame
                     TextureFilter=CanvasItem.TextureFilterEnum.LinearWithMipmaps,Scale=Vector2.One/Dpi,
                     Size=new Vector2(122,28)*Dpi
                 };
+                RegisterLayer(_kind);
                 _body.AddChild(_kind);
                 _rules=new RichTextLabel{
                     Name="AstraCardRules",MouseFilter=Control.MouseFilterEnum.Ignore,
@@ -111,6 +113,7 @@ internal static partial class RoyalCardFrame
                     HorizontalAlignment=HorizontalAlignment.Center,Scale=Vector2.One/Dpi,
                     TextureFilter=CanvasItem.TextureFilterEnum.LinearWithMipmaps
                 };
+                RegisterLayer(_rules);
                 _body.AddChild(_rules);
             }
 
@@ -130,15 +133,13 @@ internal static partial class RoyalCardFrame
             _caption.AddThemeColorOverride("font_shadow_color",new Color("00000000"));
             _energy.Position=d.Energy+new Vector2(-32,-32+offset);
             _stars.Position=d.Energy+new Vector2(-29,31+offset);
-            var pivot=_stars.PivotOffset;
-            var scale=_stars.Scale;
+            SaveNative(_stars,Control.PropertyName.PivotOffset,_stars.PivotOffset);
+            SaveNative(_stars,Control.PropertyName.Scale,_stars.Scale);
             _stars.PivotOffset=new Vector2(29,29);
             _stars.Scale=Vector2.One*.88f;
             _restore.Add(()=>{
                 _frame.Material=null;
                 _mix.SetShaderParameter("portrait",default(Variant));
-                _stars.PivotOffset=pivot;
-                _stars.Scale=scale;
                 _kind.Visible=_rules.Visible=false;
                 _rules.Text="";
                 _bodySource=null;
@@ -257,7 +258,24 @@ internal static partial class RoyalCardFrame
             return word==null?type:word+" · "+type;
         }
 
-        void Render(CardModel model,Face d,bool hand)
+        public int? LastTitleLevel { get; private set; }
+        public void SyncTitle(CardModel model)
+        {
+            if (_face is not { } d) return;
+            LastTitleLevel=model.CurrentUpgradeLevel;
+            _caption.Text=_title.Text;
+            _caption.Visible=true;
+            var ink = d.Index==0 ? (model.IsUpgraded?"bfff97":"fffaed") : (model.IsUpgraded?"0e6234":"291437");
+            _caption.AddThemeColorOverride("font_color",new Color(ink));
+            Fit(_caption,96,d.TitleSpan*Dpi);
+            _caption.Size=new Vector2(840,216);
+            _caption.Position=new Vector2(d.TitleX,_inHand?-5:5);
+#if ASTRA_ENCHANT_PREVIEW
+            SyncTitleAccent();
+#endif
+        }
+
+        void Render(CardModel model,Face d)
         {
             var picture=Part<TextureRect>("PortraitCanvasGroup/"+(model.Rarity==CardRarity.Ancient?"AncientPortrait":"Portrait"));
             BindPortrait(picture.Texture);
@@ -272,19 +290,10 @@ internal static partial class RoyalCardFrame
             _mix!.SetShaderParameter("crop_y",model.Id.Entry switch {
                 "THE_SEALED_THRONE"=>.142f, "METEOR_SHOWER"=>cfg.CardArtStyle==0?.083f:.18f, "GENESIS"=>.002f, "BLACK_HOLE"=>.021f, _=>.083f
             });
-            _mix.SetShaderParameter("lustre",cfg.EnableCardVfx?cfg.FxTier*.36f:0f);
+            _mix.SetShaderParameter("lustre",cfg.FxTier*.36f);
             _kind!.Text=TypeLegend(model.Rarity,_type.Text);
             Fit(_kind,61,384);
-            _caption.Text=_title.Text;
-            _caption.Visible=true;
-            var titleInk = d.Index==0 ? (model.IsUpgraded?"bfff97":"fffaed") : (model.IsUpgraded?"0e6234":"291437");
-            _caption.AddThemeColorOverride("font_color",new Color(titleInk));
-            Fit(_caption,96,d.TitleSpan*Dpi);
-            _caption.Size=new Vector2(840,216);
-            _caption.Position=new Vector2(d.TitleX,hand?-5:5);
-#if ASTRA_ENCHANT_PREVIEW
-            SyncTitleAccent();
-#endif
+            SyncTitle(model);
             Fit(_energyLabel,29,39);
             Fit(_starLabel,26,29);
             Typeset(Part<RichTextLabel>("DescriptionLabel").Text,d.Index==0);

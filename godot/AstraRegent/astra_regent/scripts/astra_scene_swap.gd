@@ -247,6 +247,7 @@ func _show_idle(delta:float)->void:
 	if not is_instance_valid(_select_screen):
 		_select_screen=host.find_parent("CharacterSelectScreen") as Control
 	var entered:bool=is_instance_valid(_select_screen) and _select_screen.is_visible_in_tree() and bool(_select_screen.get_meta("astra_outfit",false))
+	entered=entered or bool(host.get_meta("astra_lens_selected",false))
 	var wanted:bool=_applied and entered and host.is_visible_in_tree() and host.modulate.a>.001
 	if not wanted:
 		if is_instance_valid(_film):_stop_idle()

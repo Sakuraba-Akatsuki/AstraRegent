@@ -1,20 +1,14 @@
 using Godot;
 using HarmonyLib;
 using MegaCrit.Sts2.Core.Localization;
-using MegaCrit.Sts2.Core.Models.Characters;
-using MegaCrit.Sts2.Core.Nodes;
-using MegaCrit.Sts2.Core.Nodes.Combat;
 using MegaCrit.Sts2.Core.Nodes.CommonUi;
 using MegaCrit.Sts2.Core.Runs;
-using MegaCrit.Sts2.Core.Saves;
-using MegaCrit.Sts2.Core.Settings;
-using System.Runtime.CompilerServices;
 
 namespace AstraRegent;
 
-// Both shortcuts and the settings menu write one local preference. The
+// The wardrobe and combat effects menu share one speed preference. The
 // finisher reads it when it starts, so changing it never seeks a playing film.
-internal sealed class FinisherSpeedPicker
+internal sealed partial class FinisherSpeedPicker
 {
     internal static readonly int[] Rates = [100, 125, 150];
     internal static string Format(int rate) => rate switch {125 => "1.25×", 150 => "1.5×", _ => "1×"};
@@ -128,7 +122,7 @@ internal sealed class FinisherSpeedPicker
             n.DrawPolyline(rim,line,1.55f,true);
         }
         Edge(0,new Color(small?"c1a877b3":"c5a66f"));
-        if(small)return;
+        if(small||stackRates)return;
         Edge(5,new Color("635580aa"));
         var gold=new Color("efcb87");
         n.DrawArc(new(35,34),13,-2.36f,2.36f,32,gold,1.6f,true);
@@ -141,199 +135,10 @@ internal sealed class FinisherSpeedPicker
     }
 }
 
-// One control belongs to a single run's top bar. Keep the whole popover in
-// spare space on that bar when possible; never reflow native HUD elements.
-[HarmonyPatch]
-internal static class FinisherTopBar
+// Keep the run-scoped texture lifecycle independent of any HUD controls.
+[HarmonyPatch(typeof(NTopBar),nameof(NTopBar.Initialize))]
+internal static class RunTextureBinding
 {
-    private static readonly ConditionalWeakTable<NTopBar, InRunPicker> Bars = new();
-
-    [HarmonyPostfix, HarmonyPatch(typeof(NTopBar),nameof(NTopBar.Initialize))]
-    private static void Create(NTopBar __instance, IRunState __0)
-    {
-        if(__0.Players.Count!=1 || __0.Players[0].Character is not Regent)return;
-        try {
-            Bars.GetValue(__instance,b=>new InRunPicker(b,__0));
-        } catch(Exception e){
-            GD.PrintErr("[AstraRegent] Could not attach finisher control: "+e.Message);
-        }
-    }
-
-    // Only handle cancel while our popover is open. A click elsewhere closes
-    // it without diverting the click from the underlying game control.
-    [HarmonyPrefix, HarmonyPatch(typeof(NTopBar),nameof(NTopBar._Input))]
-    private static bool BeforeInput(NTopBar __instance,InputEvent __0)
-        => !Bars.TryGetValue(__instance,out var view) || !view.ConsumeCancel(__0);
-
-    private sealed class InRunPicker
-    {
-        readonly NTopBar bar;
-        readonly IRunState state;
-        readonly Control root;
-        readonly Button toggle;
-        readonly FinisherSpeedPicker picker;
-        bool expanded,attached,shortLabel;
-        Control? timerArea,saveArea,modifiers,blitz;
-        (float left,float right,float mid,bool zh)? lastBounds;
-
-        public InRunPicker(NTopBar top,IRunState active)
-        {
-            bar=top;
-            state=active;
-            root=new Control{Name="AstraFinisherControl",Visible=false,MouseFilter=Control.MouseFilterEnum.Ignore};
-            toggle=FinisherSpeedPicker.MakeButton("SpeedToggle",22,true);
-            toggle.Size=new(158,48);
-            root.AddChild(toggle);
-            picker=new FinisherSpeedPicker(root,true,Close);
-            picker.Root.Hide();
-            toggle.Draw+=DrawArrow;
-            toggle.MouseEntered+=toggle.QueueRedraw;
-            toggle.MouseExited+=toggle.QueueRedraw;
-            toggle.Pressed+=Toggle;
-            root.TreeEntered+=Attach;
-            root.TreeExiting+=Detach;
-            bar.AddChild(root);
-        }
-
-        void Attach()
-        {
-            if(attached)return;
-            attached=true;
-            timerArea=bar.RightContainer.GetNodeOrNull<Control>("TimerContainer");
-            saveArea=bar.RightContainer.GetNodeOrNull<Control>("SaveIndicator");
-            modifiers=bar.LeftContainer.GetNodeOrNull<Control>("Modifiers");
-            blitz=bar.GetNodeOrNull<Control>("BlitzMap/BlitzMapContainer");
-            // The timer and the save notification can change during this
-            // frame's tweens. Measure them after those updates, before drawing.
-            RenderingServer.FramePreDraw+=Step;
-            AstraSettings.Changed+=Refresh;
-            Refresh();
-        }
-
-        void Detach()
-        {
-            if(!attached)return;
-            attached=false;
-            RenderingServer.FramePreDraw-=Step;
-            AstraSettings.Changed-=Refresh;
-            lastBounds=null;
-            expanded=false;
-            picker.Root.Hide();
-            root.Hide();
-        }
-
-        void Refresh()
-        {
-            if(!attached)return;
-            bool zh=FinisherSpeedPicker.Zh;
-            picker.Refresh();
-            string current=FinisherSpeedPicker.Format(AstraSettings.Current.KillShowSpeedPct);
-            toggle.AddThemeFontSizeOverride("font_size",shortLabel?18:zh?22:20);
-            toggle.Text=shortLabel ? current : expanded ? (zh?"斩杀速度":"Finisher") : (zh?"斩杀  ":"Finisher  ")+current;
-            toggle.TooltipText=shortLabel&&!expanded?(zh?"斩杀速度":"Finisher speed"):"";
-            toggle.QueueRedraw();
-        }
-
-        void DrawArrow()
-        {
-            var p=new Vector2(16,toggle.Size.Y*.5f);
-            float d=expanded?1:-1;
-            var c=new Color(toggle.IsHovered()||expanded?"ffdf98":"b99866");
-            toggle.DrawPolyline([p+new Vector2(-d*3,-6),p+new Vector2(d*3,0),p+new Vector2(-d*3,6)],c,2,true);
-        }
-        void Toggle()
-        {
-            if(expanded){Close();return;}
-            if(!root.IsVisibleInTree()||!CanShow())return;
-            expanded=true;
-            Refresh();
-            Layout();
-            picker.Root.Visible=root.Visible;
-        }
-        void Close()
-        {
-            if(!expanded)return;
-            expanded=false;
-            picker.Root.Hide();
-            if(toggle.HasFocus())toggle.ReleaseFocus();
-            Refresh();
-        }
-        internal bool ConsumeCancel(InputEvent e)
-        {
-            if(!attached||!expanded||!root.IsVisibleInTree()||!e.IsPressed()||e.IsEcho())return false;
-            if(e is InputEventKey { Keycode:Key.Escape } || e.IsActionPressed("ui_cancel")){
-                Close();
-                bar.GetViewport().SetInputAsHandled();
-                return true;
-            }
-            if(e is InputEventMouseButton or InputEventScreenTouch){
-                var where=e is InputEventMouseButton click?click.Position:((InputEventScreenTouch)e).Position;
-                if(!toggle.GetGlobalRect().HasPoint(where)&&!picker.Root.GetGlobalRect().HasPoint(where))Close();
-            }
-            return false;
-        }
-
-        bool CanShow()
-        {
-            if(!AstraSettings.Current.EnableKillShow||state.IsGameOver||AstraKillShowPatch.IsTakeoverActive||
-               !bar.IsVisibleInTree()||!bar.Map.IsVisibleInTree()||root.GetTree().Paused)return false;
-            var ui=NRun.Instance?.GlobalUi;
-            if(ui==null||ui.TopBar!=bar||ui.Overlays?.ScreenCount>0||
-               ui.CapstoneContainer?.InUse==true||NModalContainer.Instance?.OpenModal!=null)return false;
-            if(NTargetManager.Instance?.IsInSelection==true||NPlayerHand.Instance is {InCardPlay:true} or {IsInCardSelection:true})return false;
-            return RunManager.Instance.IsSingleplayerOrFakeMultiplayer && SaveManager.Instance.PrefsSave.FastMode!=FastModeType.Instant;
-        }
-
-        void Step()
-        {
-            if(!attached||!GodotObject.IsInstanceValid(bar)||bar.IsQueuedForDeletion())return;
-            try{
-                if(!CanShow()){
-                    Close();
-                    if(root.Visible)root.Hide();
-                    return;
-                }
-                Layout();
-            }catch(Exception ex){
-                root.Hide();
-                Detach();
-                GD.PrintErr("[AstraRegent] Finisher control disabled for this run: "+ex.Message);
-            }
-        }
-
-        static bool Visible(Control? control) =>
-            GodotObject.IsInstanceValid(control) && control!.IsVisibleInTree();
-
-        void Layout()
-        {
-            Vector2 origin=bar.GlobalPosition;
-            Rect2 map=bar.Map.GetGlobalRect();
-            float left=bar.RoomIconsContainer.GetGlobalRect().End.X-origin.X+14;
-            float right=map.Position.X-origin.X-40;
-            if(Visible(modifiers)) left=Math.Max(left,modifiers!.GetGlobalRect().End.X-origin.X+12);
-            if(Visible(timerArea) && timerArea!.Modulate.A>.001f)
-                right=Math.Min(right,timerArea.GetGlobalRect().Position.X-origin.X-12);
-            if(Visible(saveArea) && saveArea!.Modulate.A>.001f)
-                right=Math.Min(right,saveArea.GetGlobalRect().Position.X-origin.X-12);
-            float gap=right-left;
-            if(gap<95 || (Visible(blitz) && blitz!.Size.X>=80)){
-                Close();
-                if(root.Visible)root.Hide();
-                return;
-            }
-            bool zh=FinisherSpeedPicker.Zh;
-            float mid=map.GetCenter().Y-origin.Y;
-            if(root.Visible && lastBounds==(left,right,mid,zh))return;
-            bool languageChanged=lastBounds?.zh!=zh;
-            lastBounds=(left,right,mid,zh);
-            float normal=zh?158:180;
-            bool narrow=gap<normal;
-            if(narrow!=shortLabel||languageChanged){shortLabel=narrow;Refresh();}
-            float width=narrow?94:normal;
-            root.Size=toggle.Size=new Vector2(width,48);
-            root.Position=new Vector2(right-width,mid-24).Round();
-            picker.Root.Position=gap>=width+326 ? new Vector2(-326,-3) : new Vector2(width-316,61);
-            if(!root.Visible)root.Show();
-        }
-    }
+    [HarmonyPostfix]
+    static void Bind(NTopBar __instance, IRunState __0)=>RunTextures.Bind(__instance,__0);
 }

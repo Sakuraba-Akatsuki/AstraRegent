@@ -175,4 +175,3 @@ internal static class AstraPerformanceEvents
         }catch(Exception){ /* Original game task owns the outcome. */ }
     }
 }
-

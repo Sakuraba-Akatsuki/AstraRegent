@@ -3,7 +3,11 @@ extends Node2D
 # pass paints the real contacts above creature sprites, never above the HUD.
 const DOME := preload("res://astra_regent/vfx/sig_firmament.png")
 const SEEDS := preload("res://astra_regent/vfx/sig_stardust.png")
-const GALAXY := preload("res://astra_regent/vfx/sig_dust_galaxy.png")
+var GALAXY: Texture2D:
+	get:
+		if GALAXY == null:
+			GALAXY = load("res://astra_regent/vfx/sig_dust_galaxy.png") as Texture2D
+		return GALAXY
 const PALM := Vector2(64,-189)
 const WHITE := Color("fffceb")
 const GOLD := Color("ffda88")
@@ -807,7 +811,11 @@ func _draw_contacts() -> void:
 # Stardust R5. The nursery is a patch of the near spiral arm. Carry one
 # packet across the layer boundary, then move it to the confirmed contact.
 const C7_ICE := true
-const C7_MATTER := preload("res://astra_regent/vfx/rp_v3_c7_sling.png")
+var C7_MATTER: Texture2D:
+	get:
+		if C7_MATTER == null:
+			C7_MATTER = load("res://astra_regent/vfx/rp_v3_c7_sling.png") as Texture2D
+		return C7_MATTER
 
 func _c7_phase(step: int) -> float:
 	if step==1:return clampf((_dust_age+.018)/.129,.0,1.)

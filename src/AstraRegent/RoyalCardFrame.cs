@@ -19,11 +19,15 @@ internal static partial class RoyalCardFrame
 {
     const string Folder = "res://astra_regent/ui/royal_card_";
     static readonly StringName Group = new("astra_royal_frame_candidates");
+    static readonly StringName LayerId = new("_astra_royal_layer_id");
+    static readonly StringName NativeState = new("_astra_royal_native_state");
+    static readonly NodePath BodyPath = new("CardContainer");
     static readonly ConditionalWeakTable<NCard, Skin> Skins = new();
+    static readonly ConditionalWeakTable<NCard, object> PendingPreviews = new();
     static readonly Dictionary<string, Texture2D> Textures = new();
     static SystemFont? _titles, _digits;
     static bool _watching, _failed;
-    static bool Enabled => AstraSettings.Current.CardFrameStyle == 0 && AstraSettings.Current.EnableUiIcons;
+    static bool Enabled => RegentSkin.Active && AstraSettings.Current.CardFrameStyle == 0;
 
     [HarmonyTargetMethods]
     static IEnumerable<MethodBase> Targets()
@@ -53,17 +57,17 @@ internal static partial class RoyalCardFrame
         } : null;
         _digits = Local("Georgia",true);
         _titles = Local("Noto Serif SC") ?? Local("Microsoft YaHei");
-        AstraSettings.Changed += RefreshVisible;
+        AstraSettings.Applied += areas => { if ((areas & (ModuleArea.Frames | ModuleArea.Art | ModuleArea.Detail)) != 0) RefreshVisible(); };
     }
 
-    static void RefreshVisible()
+    internal static void RefreshVisible()
     {
         if (Engine.GetMainLoop() is not SceneTree tree) return;
         foreach (var n in tree.GetNodesInGroup(Group))
             if (n is NCard card && GodotObject.IsInstanceValid(card)) Refresh(card);
     }
 
-    static bool Eligible(CardModel m) => m is SovereignBlade or MinionStrike or MinionDiveBomb or MinionSacrifice
+    static bool Eligible(CardModel m) => MoonInterface.SharedFrame(m) || m is SovereignBlade or MinionStrike or MinionDiveBomb or MinionSacrifice
 #if ASTRA_COLORLESS_FRAME
         || m.Pool is RegentCardPool or ColorlessCardPool;
 #else
@@ -78,6 +82,11 @@ internal static partial class RoyalCardFrame
         if (_failed || !card.IsInsideTree() || !card.IsNodeReady() || card.IsQueuedForDeletion()) return;
         try
         {
+            // A locked preview can stay in the tree and be revealed later. Reload
+            // runs on visibility changes as well as when the model is assigned.
+            if (card.Visibility == ModelVisibility.Visible && card.Model != null &&
+                card.DisplayingPile == PileType.None && PendingPreviews.TryGetValue(card, out var ticket))
+                QueuePreviewRefresh(card, ticket);
             if (card.Model is not { } model || card.Visibility != ModelVisibility.Visible || !Eligible(model))
             {
                 ReleaseCard(card);
@@ -100,9 +109,12 @@ internal static partial class RoyalCardFrame
 
     static void RemoveSkin(NCard card)
     {
-        if (!Skins.TryGetValue(card, out var skin)) return;
-        Skins.Remove(card);
-        skin.Unmount();
+        if (Skins.TryGetValue(card, out var skin))
+        {
+            Skins.Remove(card);
+            skin.Unmount();
+        }
+        Skin.ClearCopies(card);
     }
 
     static void ReleaseCard(NCard card)
@@ -119,10 +131,40 @@ internal static partial class RoyalCardFrame
         [HarmonyPrefix, HarmonyPriority(Priority.First)]
         static void BeforeRebind(NCard __instance, CardModel? __0)
         {
-            if (ReferenceEquals(__instance.Model, __0) || !Skins.TryGetValue(__instance, out var skin)) return;
-            if (__0 != null && !__instance.IsInsideTree() && __instance.DisplayingPile == PileType.None)
-                skin.CheckPreviewOnEnter(__instance, __0);
+            if (ReferenceEquals(__instance.Model, __0)) return;
+            if (!__instance.IsInsideTree() && __instance.IsNodeReady() && __instance.DisplayingPile == PileType.None &&
+                (Skins.TryGetValue(__instance, out _) || (Enabled &&
+                 ((__instance.Model is { } previous && Eligible(previous)) || (__0 != null && Eligible(__0))))))
+                PendingPreviews.GetValue(__instance, static _ => new object());
             ReleaseCard(__instance);
+        }
+    }
+
+    // The host can bind several models (including null) while the widget is
+    // detached. Only the final model matters. Respect a host-provided refresh.
+    static void QueuePreviewRefresh(NCard card, object ticket)
+    {
+        Callable.From(() => {
+            if (!PendingPreviews.TryGetValue(card, out var pending) || pending != ticket) return;
+            // A parent can move the card again before this callback runs. Keep
+            // the request for the next entry. A new title alone is not a redraw.
+            if (!GodotObject.IsInstanceValid(card) || !card.IsInsideTree() || !card.IsNodeReady() ||
+                card.IsQueuedForDeletion() || card.Visibility != ModelVisibility.Visible ||
+                card.DisplayingPile != PileType.None || card.Model is not { } model) return;
+            PendingPreviews.Remove(card);
+            card.UpdateVisuals(PileType.None, model.UpgradePreviewType == CardUpgradePreviewType.None
+                ? CardPreviewMode.None : CardPreviewMode.Upgrade);
+        }).CallDeferred();
+    }
+
+    [HarmonyPatch(typeof(NCard), nameof(NCard.UpdateVisuals))]
+    static class PreviewRefreshed
+    {
+        [HarmonyPostfix]
+        static void AfterVisuals(NCard __instance)
+        {
+            if (__instance.Visibility == ModelVisibility.Visible && __instance.Model != null)
+                PendingPreviews.Remove(__instance);
         }
     }
 
@@ -130,16 +172,97 @@ internal static partial class RoyalCardFrame
     static class ReturnCard
     {
         [HarmonyPrefix]
-        static void BeforeReturn(NCard __instance) => ReleaseCard(__instance);
+        static void BeforeReturn(NCard __instance)
+        {
+            PendingPreviews.Remove(__instance);
+            ReleaseCard(__instance);
+        }
+    }
+
+    // Any preview can receive extra controls after its final refresh. Watch the
+    // four hosts before their children enter, including renamed copies.
+    [HarmonyPatch(typeof(NCard), "_EnterTree")]
+    static class WatchCardLayers
+    {
+        static readonly Callable OnAdded = Callable.From<Node>(RejectCopy);
+
+        [HarmonyPrefix]
+        static void WatchPreview(NCard __instance)
+        {
+            if (__instance.GetNodeOrNull<Control>(BodyPath) is not { } body) return;
+            Watch(body);
+            foreach (var path in new[] { "TitleLabel", "StarIcon", "Highlight" })
+                if (body.GetNodeOrNull(path) is { } host) Watch(host);
+        }
+
+        static void Watch(Node host)
+        {
+            if (!host.IsConnected(Node.SignalName.ChildEnteredTree, OnAdded))
+                host.Connect(Node.SignalName.ChildEnteredTree, OnAdded);
+        }
+
+        static void RejectCopy(Node child)
+        {
+            if (child is not Control layer || !layer.HasMeta(LayerId) ||
+                layer.GetMeta(LayerId).AsUInt64() == layer.GetInstanceId()) return;
+            // The parent is still adding this child. Detach at the end of the frame.
+            layer.Hide();
+            if (!layer.IsQueuedForDeletion()) layer.QueueFree();
+        }
     }
 
     sealed partial class Skin
     {
+        // Node.Duplicate copies controls and metadata, but not the managed Skins entry.
+        // Only clean up our own copies. Other mods can attach controls to the same hosts.
+        static readonly NodePath[] LayerPaths = [
+            new("AstraFrame"), new("AstraCardType"), new("AstraCardRules"),
+            new("TitleLabel/AstraTitle"), new("StarIcon/AstraStarCost"), new("Highlight/AstraSilhouette")
+        ];
+
+        static void RegisterLayer(Control layer) => layer.SetMeta(LayerId, layer.GetInstanceId());
+
+        public static void ClearCopies(NCard card)
+        {
+            if (card.GetNodeOrNull<Control>(BodyPath) is not { } body) return;
+            RestoreNative(body);
+            foreach (var path in LayerPaths)
+                if (body.GetNodeOrNull<Control>(path) is { } node && node.HasMeta(LayerId))
+                    UnmountLayer(node);
+        }
+
+        // Keep the undo data on the container so a detached copy can restore its own
+        // labels and offsets, even after the original has been returned to the pool.
+        // Each entry is a relative node path, property name and original value.
+        Godot.Collections.Array? _native;
+        int SaveNative(CanvasItem node, StringName property, Variant value)
+        {
+            if (_native == null)
+            {
+                _native = new();
+                _body.SetMeta(NativeState, _native);
+            }
+            _native.Add(_body.GetPathTo(node));
+            _native.Add(property);
+            _native.Add(value);
+            return _native.Count - 1;
+        }
+
+        static void RestoreNative(Control body)
+        {
+            if (!body.HasMeta(NativeState)) return;
+            var data = body.GetMeta(NativeState).AsGodotArray();
+            body.RemoveMeta(NativeState);
+            for (int i = data.Count - 3; i >= 0; i -= 3)
+                body.GetNodeOrNull(data[i].AsNodePath())?.Set(data[i+1].AsStringName(), data[i+2]);
+        }
+
         readonly Control _body;
         readonly TextureRect _energy, _stars, _frame, _jewel;
         readonly Label _title, _type, _energyLabel, _starLabel;
         readonly Label _caption;
         readonly Control _tag;
+        readonly List<CanvasItem> _masked = new();
         readonly List<Action> _restore = new();
         Face? _face;
         bool _inHand;
@@ -147,7 +270,8 @@ internal static partial class RoyalCardFrame
 
         public Skin(NCard card)
         {
-            _body = card.GetNode<Control>("CardContainer");
+            ClearCopies(card);
+            _body = card.GetNode<Control>(BodyPath);
             _title = Part<Label>("TitleLabel");
             _tag = Part<Control>("TypePlaque");
             _type = Part<Label>("TypePlaque/TypeLabel");
@@ -163,6 +287,7 @@ internal static partial class RoyalCardFrame
                 Size=new Vector2(840,216), Scale=Vector2.One*.25f,
                 TextureFilter=CanvasItem.TextureFilterEnum.LinearWithMipmaps
             };
+            RegisterLayer(_caption);
             _title.AddChild(_caption);
             _caption.AddThemeFontOverride("font",_titles??_title.GetThemeFont("font"));
             _caption.AddThemeColorOverride("font_outline_color",new Color("15112c"));
@@ -189,6 +314,7 @@ internal static partial class RoyalCardFrame
                 StretchMode = TextureRect.StretchModeEnum.Scale,
                 TextureFilter = CanvasItem.TextureFilterEnum.LinearWithMipmaps
             };
+            RegisterLayer(layer);
             host.AddChild(layer);
             if (behind)
             {
@@ -202,7 +328,8 @@ internal static partial class RoyalCardFrame
         void Blank(CanvasItem node)
         {
             var saved = node.SelfModulate;
-            _restore.Add(() => node.SelfModulate = saved);
+            SaveNative(node, CanvasItem.PropertyName.SelfModulate, saved);
+            _masked.Add(node);
             node.SelfModulate = new Color(saved, 0);
         }
 
@@ -211,45 +338,35 @@ internal static partial class RoyalCardFrame
             // Pooled energy icons may still have zero size at Reload. Adjust
             // offsets, never cache a position computed from unsettled anchors.
             float left=c.OffsetLeft, right=c.OffsetRight, top=c.OffsetTop, bottom=c.OffsetBottom;
-            _restore.Add(() => {
-                c.OffsetLeft=left;c.OffsetRight=right;c.OffsetTop=top;c.OffsetBottom=bottom;
-            });
+            SaveNative(c,Control.PropertyName.OffsetBottom,bottom);
+            SaveNative(c,Control.PropertyName.OffsetTop,top);
+            SaveNative(c,Control.PropertyName.OffsetRight,right);
+            SaveNative(c,Control.PropertyName.OffsetLeft,left);
             if(delta.X!=0){c.OffsetLeft=left+delta.X;c.OffsetRight=right+delta.X;}
             if(delta.Y!=0){c.OffsetTop=top+delta.Y;c.OffsetBottom=bottom+delta.Y;}
         }
 
         void SetNumber(Label c, StringName key, int value)
         {
-            bool defined = c.HasThemeConstantOverride(key);
-            int saved = c.GetThemeConstant(key);
+            SaveNative(c, "theme_override_constants/"+key,
+                c.HasThemeConstantOverride(key) ? Variant.From(c.GetThemeConstant(key)) : default);
             c.AddThemeConstantOverride(key, value);
-            _restore.Add(() => {
-                if (defined) c.AddThemeConstantOverride(key, saved);
-                else c.RemoveThemeConstantOverride(key);
-            });
         }
 
         void Lettering(Label c, Font? font, int outline)
         {
             if (font != null)
             {
-                var saved = c.HasThemeFontOverride("font") ? c.GetThemeFont("font") : null;
+                SaveNative(c, "theme_override_fonts/font",
+                    c.HasThemeFontOverride("font") ? Variant.From(c.GetThemeFont("font")) : default);
                 c.AddThemeFontOverride("font",font);
-                _restore.Add(() => {
-                    if (saved == null) c.RemoveThemeFontOverride("font");
-                    else c.AddThemeFontOverride("font",saved);
-                });
             }
             SetNumber(c,"outline_size",outline);
             SetNumber(c,"shadow_outline_size",3);
             SetNumber(c,"shadow_offset_x",1);
             SetNumber(c,"shadow_offset_y",2);
-            bool defined=c.HasThemeFontSizeOverride("font_size");
-            int size=c.GetThemeFontSize("font_size");
-            _restore.Add(() => {
-                if (defined) c.AddThemeFontSizeOverride("font_size",size);
-                else c.RemoveThemeFontSizeOverride("font_size");
-            });
+            SaveNative(c, "theme_override_font_sizes/font_size",
+                c.HasThemeFontSizeOverride("font_size") ? Variant.From(c.GetThemeFontSize("font_size")) : default);
         }
 
         static void Fit(Label label,int maximum,float width)
@@ -278,32 +395,21 @@ internal static partial class RoyalCardFrame
                 Blank(_energy);
                 Blank(_stars);
                 Blank(_title);
-                var starPosition = _stars.Position;
-                var energyPosition = _energy.Position;
-                _restore.Add(()=>_energy.Position=energyPosition);
-                _restore.Add(()=>_stars.Position=starPosition);
+                SaveNative(_energy, Control.PropertyName.Position, _energy.Position);
+                SaveNative(_stars, Control.PropertyName.Position, _stars.Position);
                 Shift(_energyLabel,new Vector2(0,-2));
                 Lettering(_energyLabel,_digits,3);
                 Lettering(_starLabel,_digits,4);
                 Mount(face,hand ? -10 : 0);
             }
-            Render(model,face,hand);
-        }
-
-        // Reload updates the art off-tree, but the previous title, cost and
-        // rules survive until UpdateVisuals. Defer to the host if it already
-        // refreshed the preview, changed its model again or moved it to a pile.
-        public void CheckPreviewOnEnter(NCard card, CardModel next)
-        {
-            var label = _title;
-            var previous = label.Text;
-            card.Connect(Node.SignalName.TreeEntered, Callable.From(() => {
-                if (!GodotObject.IsInstanceValid(card) || !card.IsInsideTree() || !card.IsNodeReady() ||
-                    card.IsQueuedForDeletion() || card.Visibility != ModelVisibility.Visible ||
-                    card.DisplayingPile != PileType.None || !ReferenceEquals(card.Model, next) ||
-                    !GodotObject.IsInstanceValid(label) || label.Text != previous || previous == next.Title) return;
-                card.UpdateVisuals(PileType.None, CardPreviewMode.None);
-            }), (uint)(GodotObject.ConnectFlags.OneShot | GodotObject.ConnectFlags.Deferred));
+            else
+            {
+                // A host redraw may reset the original frame or rules to opaque.
+                foreach (var node in _masked)
+                    if (GodotObject.IsInstanceValid(node) && node.SelfModulate is { A: > 0 } tint)
+                        node.SelfModulate = new Color(tint, 0);
+            }
+            Render(model,face);
         }
 
         // Hidden children still follow an NCard into another character's
@@ -332,6 +438,9 @@ internal static partial class RoyalCardFrame
             _frame.Visible=_jewel.Visible=_caption.Visible=false;
             for(int i=_restore.Count-1;i>=0;i--)_restore[i]();
             _restore.Clear();
+            _masked.Clear();
+            RestoreNative(_body);
+            _native=null;
             _face=null;
             _inHand=false;
         }

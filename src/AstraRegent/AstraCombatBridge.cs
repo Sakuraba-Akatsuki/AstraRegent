@@ -89,7 +89,7 @@ internal static class AstraCombatBridge
 
     [HarmonyPostfix]
     [HarmonyPatch(typeof(NCreature), nameof(NCreature.Create))]
-    private static void BindDirector(NCreature? __result)
+    internal static void BindDirector(NCreature? __result)
     {
         if (__result?.Visuals?.GetNodeOrNull("AstraDirector") is not { } director) return;
         var entity = __result.Entity;
@@ -173,7 +173,7 @@ internal static class AstraCombatBridge
     [HarmonyPatch(typeof(CombatHistory), nameof(CombatHistory.CardPlayStarted))]
     private static void OnCardPlayStarted(CardPlay cardPlay)
     {
-        if (cardPlay.Player.Character is not Regent) return;
+        if (!RegentSkin.ForPlayer(cardPlay.Player)) return;
         var owner = cardPlay.Player.Creature;
         var id = cardPlay.Card.Id.Entry.ToLowerInvariant();
         int token = AstraPerformanceEvents.Handles(id) ? AstraPerformanceEvents.Start(cardPlay) : CastKey(cardPlay.Card);
@@ -199,7 +199,7 @@ internal static class AstraCombatBridge
     [HarmonyPostfix, HarmonyPatch(typeof(CombatHistory), nameof(CombatHistory.CardPlayFinished))]
     private static void OnCardFinished(ICombatState combatState, CardPlay cardPlay)
     {
-        if (cardPlay.Player.Character is not Regent) return;
+        if (!RegentSkin.ForPlayer(cardPlay.Player)) return;
         int token = AstraPerformanceEvents.Handles(cardPlay.Card.Id.Entry.ToLowerInvariant()) ? AstraPerformanceEvents.End(cardPlay) : CastKey(cardPlay.Card);
         var owner = cardPlay.Player.Creature;
         var id = cardPlay.Card.Id.Entry.ToLowerInvariant();
@@ -247,7 +247,7 @@ internal static class AstraCombatBridge
     {
         if (__result == null || AstraCastAudio.CurrentCard is not Comet card ||
             card.Owner?.Character is not Regent || card.Owner.Creature.CombatState == null ||
-            !AstraSettings.Current.EnableCardVfx || AstraSettings.Current.RegentFxCompat ||
+            !ModulePolicy.Effects || AstraSettings.Current.RegentFxCompat ||
             Instant || AstraKillShowPatch.IsTakeoverActive || !__1.IsEqualApprox(Color.FromHtml("50b598"))) return;
         var director = NCombatRoom.Instance?.GetCreatureNode(card.Owner.Creature)?.Visuals?.GetNodeOrNull("AstraDirector");
         if (director == null || !director.IsInsideTree() || !director.HasMethod("_comet_launch")) return;
@@ -263,7 +263,7 @@ internal static class AstraCombatBridge
     {
         if (__result == null || AstraCastAudio.CurrentCard is not MinionDiveBomb card ||
             __0.Player?.Character is not Regent || __0 != card.Owner?.Creature ||
-            !AstraSettings.Current.EnableCardVfx || AstraSettings.Current.RegentFxCompat ||
+            !ModulePolicy.Effects || AstraSettings.Current.RegentFxCompat ||
             Instant || AstraKillShowPatch.IsTakeoverActive) return;
         var director = NCombatRoom.Instance?.GetCreatureNode(__0)?.Visuals?.GetNodeOrNull("AstraDirector");
         if (director == null || !director.IsInsideTree() || !director.HasMethod("_play_minion")) return;
@@ -301,7 +301,7 @@ internal static class AstraCombatBridge
         if (__result is not ("vfx/vfx_attack_slash" or "vfx/vfx_starry_impact" or "vfx/vfx_attack_blunt" or "vfx/vfx_giant_horizontal_slash" or "vfx/vfx_heavy_blunt")) return;
         var card = __instance.CardPlay?.Card ?? __instance.ModelSource as CardModel;
         if (!ReferenceEquals(card, AstraCastAudio.CurrentCard) || card == null ||
-            !AstraSettings.Current.EnableCardVfx || AstraSettings.Current.RegentFxCompat ||
+            !ModulePolicy.Effects || AstraSettings.Current.RegentFxCompat ||
             AstraKillShowPatch.IsTakeoverActive || Instant) return;
         var newId = card.Id.Entry.ToLowerInvariant();
         var signature = newId switch {

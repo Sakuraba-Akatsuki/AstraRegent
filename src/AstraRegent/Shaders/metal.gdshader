@@ -1,0 +1,36 @@
+shader_type spatial;
+render_mode unshaded, cull_disabled, depth_prepass_alpha;
+uniform sampler2D enamel : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
+uniform float lamp;
+uniform float amethyst;
+uniform float crystal;
+uniform float hit;
+uniform float time;
+void fragment(){
+ vec4 raw=texture(enamel,UV);
+ ALPHA=raw.a;
+ ALPHA_SCISSOR_THRESHOLD=.33;
+ vec3 n=normalize(NORMAL);
+ if(!FRONT_FACING) n*=-1.;
+ if(n.z<0.) n=-n;
+ vec3 cooler=normalize(vec3(-.49,.76,.74));
+ vec3 ember=normalize(vec3(-.36,-.65,.48));
+ float silver=pow(max(dot(n,normalize(cooler+vec3(0.,0.,1.))),0.),28.);
+ float bronze=pow(max(dot(n,normalize(ember+vec3(0.,0.,1.))),0.),19.);
+ float edge=1.-pow(max(n.z,0.),.8);
+ float stone=smoothstep(.028,.17,raw.b-raw.g)*smoothstep(.004,.054,raw.b-raw.r*.63);
+ float bead=exp(-abs(UV.x+.08*UV.y-crystal)*35.);
+ float cool=max(dot(n,cooler),0.);
+ float bounce=max(dot(n,ember),0.);
+ vec3 c=raw.rgb*vec3(.87,.78,.76)*( .69+.39*cool);
+ c+=raw.rgb*lamp*bounce*vec3(1.12,.34,.074);
+ c+=vec3(1.,.42,.105)*(.015+.032*bronze)*lamp;
+ c+=vec3(.156,.194,.3)*(.14*edge+.311*silver);
+ c+=vec3(.75,.45,.19)*bronze*(.09+.35*hit);
+ c+=vec3(.26,.099,.74)*stone*(.175+amethyst*.38);
+ c+=vec3(.63,.51,1.)*bead*stone*amethyst;
+ float faceted=1.-smoothstep(.0,.012,abs(.72-UV.x-.26*UV.y-.29*sin(time*3.1)));
+ c+=stone*faceted*.146*amethyst;
+ c+=hit*vec3(.75,.28,.05)*pow(max(UV.y,0.),5.);
+ ALBEDO=c*COLOR.r;
+}

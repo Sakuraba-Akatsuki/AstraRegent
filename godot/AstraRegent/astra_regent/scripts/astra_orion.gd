@@ -2,14 +2,14 @@ extends Node2D
 
 # Shoulders, elbow and wrist share a two-link chain. The arm closes into
 # the shoulder first, then the bracer turns down as the gauntlet follows.
-const CAPE := preload("res://astra_regent/vfx/sig_orion_cape.png")
-const CREST := preload("res://astra_regent/vfx/sig_orion_plume.png")
-const BODY := preload("res://astra_regent/vfx/sig_orion_torso.png")
-const HELM := preload("res://astra_regent/vfx/sig_orion_helm.png")
-const UPPER := preload("res://astra_regent/vfx/sig_orion_upper.png")
-const SHOULDER := preload("res://astra_regent/vfx/sig_orion_shoulder.png")
-const BRACER := preload("res://astra_regent/vfx/sig_orion_bracer.png")
-const FIST := preload("res://astra_regent/vfx/sig_orion_fist.png")
+var CAPE: Texture2D = load("res://astra_regent/vfx/sig_orion_cape.png") as Texture2D
+var CREST: Texture2D = load("res://astra_regent/vfx/sig_orion_plume.png") as Texture2D
+var BODY: Texture2D = load("res://astra_regent/vfx/sig_orion_torso.png") as Texture2D
+var HELM: Texture2D = load("res://astra_regent/vfx/sig_orion_helm.png") as Texture2D
+var UPPER: Texture2D = load("res://astra_regent/vfx/sig_orion_upper.png") as Texture2D
+var SHOULDER: Texture2D = load("res://astra_regent/vfx/sig_orion_shoulder.png") as Texture2D
+var BRACER: Texture2D = load("res://astra_regent/vfx/sig_orion_bracer.png") as Texture2D
+var FIST: Texture2D = load("res://astra_regent/vfx/sig_orion_fist.png") as Texture2D
 var _f := Transform2D.IDENTITY
 var _u := Transform2D.IDENTITY
 var _b := Transform2D.IDENTITY

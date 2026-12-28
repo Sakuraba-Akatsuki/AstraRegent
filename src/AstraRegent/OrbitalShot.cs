@@ -14,7 +14,7 @@ namespace AstraRegent;
 [HarmonyPatch]
 internal static class OrbitalShot
 {
-    private static bool Enabled => AstraSettings.Current.EnableCardVfx &&
+    private static bool Enabled => ModulePolicy.Effects &&
         !AstraSettings.Current.RegentFxCompat && !AstraKillShowPatch.IsTakeoverActive &&
         SaveManager.Instance.PrefsSave.FastMode != FastModeType.Instant;
 

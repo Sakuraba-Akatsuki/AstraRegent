@@ -45,7 +45,7 @@ internal static class AstraUiTextures
     private static bool? _lastEnabled;
     private static ulong _lastRootId;
     private static bool _active = true;
-    private static bool Enabled => _active && AstraSettings.Current.EnableUiIcons;
+    private static bool Enabled => _active && RegentSkin.Active && AstraSettings.Current.EnableUiIcons;
 
     [HarmonyTargetMethods]
     private static IEnumerable<MethodBase> TargetMethods()

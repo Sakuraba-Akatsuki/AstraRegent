@@ -60,8 +60,6 @@ func _ready() -> void:
 	_bloom.fill_from = Vector2(0.5, 0.5)
 	_bloom.fill_to = Vector2(1.0, 0.5)
 	_bloom.gradient = gradient
-	if ResourceLoader.exists(MAUL_PATH):
-		_maul = load(MAUL_PATH) as Texture2D
 	_north=NORTH.new()
 	_north.name="AstraNorth"
 	add_child(_north)
@@ -281,6 +279,8 @@ func _cast(e: Stroke) -> void:
 				_draw_hammer_cast(e, t, a)
 
 func _star_maul(p:Vector2,angle:float,frame:int,size:float,opacity:float,heat:float) -> void:
+	if _maul == null and ResourceLoader.exists(MAUL_PATH):
+		_maul = load(MAUL_PATH) as Texture2D
 	if _maul==null or opacity<.006:return
 	var tile := clampi(frame,0,8)
 	draw_set_transform(p,angle,Vector2.ONE*size)

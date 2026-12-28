@@ -1,0 +1,41 @@
+Astra 星穹龙姬 0.6.0  |  界面重制、巡星礼装与千问的店
+2026-12-28  ·  樱庭晓  ·  English below
+
+初次使用默认「仅储君」。想看到影片中的云端主菜单和五种模式，打开「设置 → 星穹龙姬 → 界面主题」，选择「全部角色」。在主菜单也可以按 Shift + U 切换范围。U 控制主题开关。已有主题设置会保留。
+
+一、从主菜单一路走到营火
+
+• 云阶主菜单、五种模式的动态入口、星盘选人、局内顶栏、暂停与设置界面重新设计。模式仍按原游戏进度解锁。
+• 星图三幕分别为云龙、星环、日珥。六类房间用颜色区分，金圈标记当前位置，青色分段环标记能走的下一站。柔和档采用静景。路线与房间判定不变。
+• 事件卷宗支持长文滚动，锁定选项按游戏条件显示。奖励页增加物品大图，领取后列表自动补位。龙鳞宝箱开锁翻盖，再点一下可以跳过动画。
+• 湖畔营火加入掌心接萤、舒翼望月两种姿态。锻造时龙息预热，落锤迸出火星。
+• 主题、角色、插画、卡框、演出与场景可分别调整。斩杀速度现在从「战斗演出」调整，局内可从暂停进入。选人页保留外观入口。
+
+二、巡星礼装和单人语音
+
+• 选中储君，轻点星仪、龙角、脸颊、双翼或尾巴。只有星仪会展开掌心法阵。快速点三下脸颊会摇头。点翅膀时听完一句再点，一共有六句回应。
+• 单人模式接入 859 句英语配音和中英字幕，覆盖选人、启程、遭遇、出牌、受伤、胜利与部分虚空形态反应。选人口型随语音变化。两套斩杀期间保留原音效。
+• 普通战斗台词默认 30% 概率，间隔至少 12 秒，一分钟最多三句。首次濒危和首领转阶段的反应优先。音量、频率、待机语音、短声与字幕可从「专属音效 → 音效与配音」里设置。
+
+三、千问的店
+
+• 千问侧身迎客，在货架前正面招呼。说话时有口型、眼神和扇子动作，买牌与买药有不同表情。
+• 千问说中文，ASTRA 说英语。「殿下驾到」「龙族的小麻烦」「星星与奶茶」共三套、十二段对话。单人进店按配音频率抽选一次，默认 30%。抽中后迎客、看货、首次成交和离店沿用同一套。没买东西就跳过成交，重开货架不会换词。
+
+四、修复和升级
+
+• 加强卡面复用时的清理，减少跨局旧画面、标题与边框残留。修正图例回图闪位、开箱后箱体透出及部分字幕遮挡。优化选人和首次进房的资源准备。
+• 增加可选的 Skin Changer 适配。中文文本模块现在包含 DLL。手装升级请先把旧的四个目录移出 mods 备份，再复制 0.6.0 全套。工坊订阅者无需另装 ZIP。
+• 四模块无强制前置，不改卡牌数值、奖励或战斗规则。实测环境为 Windows v0.115.0 单人。未验证真实 Steam 联机或所有第三方组合。
+
+Astra 0.6.0  |  Interface overhaul, interactive selection and Qwen's shop
+
+The default scope is Regent only. For the cloud stairway and all five mode entrances, set the interface theme to All characters under Settings → Astra, or press Shift + U to switch scope at the main menu. U toggles the theme. Existing preferences are retained.
+
+• New main menu, mode entrances, character selection, top bar, pause screen and settings. Choose artwork and frames separately. Finisher speed is in the combat presentation settings, also accessible from pause.
+• Each act has its own sky. Gold marks the current room and teal rings mark reachable exits. The soft preset uses still scenery. Events, rewards, card selection, chests, rest sites and smithing have new presentations. A second click skips the chest animation.
+• Touch Astra's astrolabe, horns, face, wings or tail. For all six wing lines, wait for each reply before tapping again. Only the astrolabe opens the magic circle.
+• 859 English voice lines in solo play with Chinese and English captions. Character selection includes lip sync. Regular battle chatter defaults to 30%, with a 12-second cooldown and a limit of three lines per minute. Critical health and boss phases take priority. Finishers retain their original effects.
+• Qwen now has animated side and front views. She speaks Chinese and Astra answers in English. A solo visit rolls once for one of three four-part conversations. Reopening the shop keeps the same story. A visit without a purchase skips the sale line.
+• Optional Skin Changer support, improved card reuse cleanup, fixes for map legend placement, chest ghosting and captions, and optimized loading. The text module now includes a DLL.
+• Replace all four folders together when upgrading manually. Use only one copy of each module. No required mods or gameplay changes. Tested in solo play on Windows v0.115.0. Live Steam multiplayer and every third-party combination have not been verified.

@@ -94,7 +94,7 @@ public static class AstraRelicAndIconPatch
 #if ASTRA_ICONS_STANDALONE
     private static bool Enabled => true;
 #else
-    private static bool Enabled => AstraSettings.Current.EnableUiIcons;
+    private static bool Enabled => RegentSkin.Active && AstraSettings.Current.EnableUiIcons;
 #endif
 
     private static Texture2D? LoadTexture(string path)
