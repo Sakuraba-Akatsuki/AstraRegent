@@ -77,6 +77,21 @@ internal sealed partial class QwenRig {
             // One continuous line can straddle two views. Never restart a gesture on a shelf reopen.
             float A(float a,float b,float d,float e)=>Arc(t,a,b,d,e);
             switch(code){
+                case "D1":case "E1":case "F1":case "G1":
+                    brows=.76f*A(0,.18f,.41f,.83f);
+                    smile=.82f*A(0,.23f,.96f,1.63f);
+                    bow=(code=="E1"?.71f:.26f)*A(.08f,.49f,.62f,1.01f);
+                    x=-7*A(.17f,.55f,.84f,1.46f);z=5*A(.29f,.66f,.92f,1.47f);
+                    lift=.25f*A(.4f,.68f,1.20f,1.66f);break;
+                case "D2":case "E2":case "F2":case "G2":
+                    x=9*A(.04f,.34f,.71f,1.26f);
+                    look=.8f*A(0,.28f,.75f,1.09f);down=.48f*A(.04f,.34f,.64f,.98f);
+                    z=-6*A(.36f,.71f,.93f,1.4f);smile=.75f*A(.52f,.95f,1.18f,1.64f);
+                    if(code=="G2")wink=.88f*A(.97f,1.17f,1.29f,1.59f);
+                    lift=.22f*A(.11f,.4f,.71f,1.12f);break;
+                case "D3":case "E3":case "F3":case "G3":
+                    bow=.26f*A(0,.24f,.31f,.66f);smile=.8f*A(0,.19f,.42f,.76f);
+                    if(code=="F3"){down=.49f*A(.03f,.28f,.60f,.86f);y=6*down;}break;
                 case "A1":
                     bow=A(.04f,.66f,.91f,1.68f);lift=.25f*A(.08f,.6f,1.15f,1.83f);
                     y=13*bow-12*A(1.32f,1.72f,2.1f,2.68f);z=-8*A(1.42f,2.02f,3.32f,3.94f);

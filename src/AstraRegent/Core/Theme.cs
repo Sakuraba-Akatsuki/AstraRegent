@@ -38,6 +38,8 @@ internal static partial class MoonInterface
     internal static bool SharedFrame(CardModel card)=>!ArkFrames&&ThemeOn&&all&&card.Pool?.GetType().Name is
         "IroncladCardPool" or "SilentCardPool" or "DefectCardPool" or "NecrobinderCardPool" or "FoolCardPool";
     internal static bool ThemeOn=>RegentSkin.Active&&enabled;
+    // Scope for the visitor, independent of who is allowed to reply.
+    internal static bool ShopForAllHeroes=>ThemeOn&&all;
     static bool Zh=>LocManager.Instance.Language is "zhs" or "zht";
     static bool TraditionalText=>LocManager.Instance.Language=="zht";
     static bool Live(Node? n)=>n!=null&&GodotObject.IsInstanceValid(n)&&!n.IsQueuedForDeletion()&&n.IsInsideTree();
@@ -75,6 +77,7 @@ internal static partial class MoonInterface
     {
         var source=tree;
         if(source==null)return;
+        if(QuickSettingsOpen)currentScene?.Exit(false);
         tree=null;
         SceneStream.Reset();
         AstraSettings.Applied-=InvalidateParts;
@@ -157,6 +160,13 @@ internal static partial class MoonInterface
     }
     internal static void SetTheme(bool on){if(enabled!=on)Switch(false);}
     static bool themeSaved=true;
+    static void FlipSelector(){
+        var c=AstraSettings.Current;
+        c.ThemeSelector=!c.ThemeSelector;
+        AstraSettings.NotifyChanged();
+        dirty=true;next=0;
+        GD.Print($"UI56 selector preferred={c.ThemeSelector} theme={ThemeOn} ark={ArkSelector}");
+    }
     static void Switch(bool scope)
     {
         if(scope)all=!all;else enabled=!enabled;
@@ -221,6 +231,9 @@ internal static partial class MoonInterface
     }
     // A short tap can begin and end between two rendered frames. Retain the
     // edge from the engine, then change the visual tree only on ProcessFrame.
+    static int ModifierAction(bool ctrl,bool shift,bool alt)=>(ctrl,shift,alt) switch {
+        (false,false,false)=>1,(false,true,false)=>2,(true,false,false)=>4,(false,false,true)=>8,_=>0
+    };
     static int edge;
     static bool Editable(){
         if(tree==null||tree.Root.GuiGetFocusOwner() is LineEdit or TextEdit||tree.Root.GuiIsDragging()||
@@ -236,8 +249,8 @@ internal static partial class MoonInterface
         // Suppress the polling fallback for the whole press, even if the text
         // field loses focus or a modifier is released before ProcessFrame.
         wasDown=true;
-        if(Editable()||k.MetaPressed||k.CtrlPressed||k.AltPressed)return;
-        edge^=k.ShiftPressed?2:1;
+        if(Editable()||k.MetaPressed)return;
+        edge^=ModifierAction(k.CtrlPressed,k.ShiftPressed,k.AltPressed);
     }
     static void Tick()
     {
@@ -247,12 +260,14 @@ internal static partial class MoonInterface
                     OnRun(present,currentState);
             }
             bool down=RegentSkin.Active&&Input.IsKeyPressed(Key.U);
-            if(down&&!wasDown&&edge==0&&!Editable()&&!Input.IsKeyPressed(Key.Ctrl)&&!Input.IsKeyPressed(Key.Alt)&&!Input.IsKeyPressed(Key.Meta))
-                edge=Input.IsKeyPressed(Key.Shift)?2:1;
+            if(down&&!wasDown&&edge==0&&!Editable()&&!Input.IsKeyPressed(Key.Meta))
+                edge=ModifierAction(Input.IsKeyPressed(Key.Ctrl),Input.IsKeyPressed(Key.Shift),Input.IsKeyPressed(Key.Alt));
             wasDown=down;
             int changes=edge;edge=0;
             if((changes&1)!=0)Switch(false);
             if((changes&2)!=0)Switch(true);
+            if((changes&4)!=0)FlipSelector();
+            if((changes&8)!=0)ToggleQuickSettings();
             RefreshSharedFrames();
             var current=ScenePreferences.Mask;
             var differences=current^previousParts;
@@ -284,10 +299,13 @@ internal static partial class MoonInterface
                     if(!ArkFrames&&ThemeOn&&c.GetType().Name=="NMainMenu")RoyalCardFrame.WarmMoonMaterials();
                 }
             }
-            if(ThemeOn&&Live(select)&&select!.IsVisibleInTree()){
-                long seat=0;
-                foreach(var c in hosts.Keys)if(c is NCharacterSelectButton b&&Live(c)&&select.IsAncestorOf(c)&&b.IsSelected)seat=(long)b.GetInstanceId();
-                if(seat!=lastSeat){
+            if((ThemeOn||RegentSkin.Managed&&RegentSkin.Active)&&Live(select)&&select!.IsVisibleInTree()){
+                NCharacterSelectButton? chosen=null;
+                foreach(var c in hosts.Keys)
+                    if(c is NCharacterSelectButton b&&Live(c)&&select.IsAncestorOf(c)&&b.IsSelected)chosen=b;
+                long seat=chosen==null?0:(long)chosen.GetInstanceId();
+                AstralWardrobe.Reconcile(select,chosen);
+                if(ThemeOn&&seat!=lastSeat){
                     lastSeat=seat;
                     foreach(var c in hosts.Keys)if(c is NCharacterSelectButton&&Live(c))c.GetNodeOrNull<Control>("AstraMoonInk")?.QueueRedraw();
                 }
@@ -304,7 +322,12 @@ internal static partial class MoonInterface
                         state==1&&(c==select||select!.IsAncestorOf(c))||
                         state==4&&(c==dread||dread!.IsAncestorOf(c));
                     var parts=SceneParts(c);
-                    active&=parts==0?!UsesArkLayout(c):(parts&current)!=0;
+                    // Only the shelf of portrait controls changes. Do not touch
+                    // the theme, Regent appearance, voice or other room settings.
+                    if(parts==ScenePart.Selector){
+                        bool needsPortrait=c.GetType().Name is "NBlitzScreen" or "NDreadScreen";
+                        active&=!ArkSelector&&((parts&current)!=0||needsPortrait);
+                    }else active&=parts==0?!UsesArkLayout(c):(parts&current)!=0;
                     if(lease.Active&&active&&((parts&differences)!=0||ReloadView(c,refreshed))){
                         // The engine can still deliver an old ProcessFrame delegate
                         // this tick. Never reactivate the object it captured.

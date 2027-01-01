@@ -68,11 +68,24 @@ internal static partial class MoonInterface
             }
         }
         void Scenes(Control root){
+            var opt=ScenePreferences.Selector;
+            var dial=Put(root,opt.Setting,Left+Width-350,640,350,56,FlipSelector,(c,s,hot)=>{
+                var tint=hot?Snow:c.ButtonPressed?Straw:Linen;
+                var rect=new Rect2(1,2,s.X-2,s.Y-4);
+                Wash(c,rect,Col(hot?"47406dcc":"252447ba"),Col("192443d8"));
+                c.DrawRect(rect,hot?Snow:Alpha(Trim,.58f),false,1.25f);
+                DialStar(c,new(22,28),9,tint);
+                Word(c,opt.Label(lang),new(43,28),23,121,tint);
+                Word(c,"Ctrl + U",new(178,28),19,85,Muted);
+                Toggle(c,new(s.X-43,28),c.ButtonPressed,scale:.75f);
+            });
+            LinkToggle(dial,()=>Cfg.ThemeSelector);
+            dial.TooltipText=opt.Help(lang);
             const float gap=10;
-            float tile=(Width-gap*(ScenePreferences.Items.Length-1))/ScenePreferences.Items.Length;
-            for(int i=0;i<ScenePreferences.Items.Length;i++){
+            float tile=(Width-gap*(ScenePreferences.Cards.Length-1))/ScenePreferences.Cards.Length;
+            for(int i=0;i<ScenePreferences.Cards.Length;i++){
                 int index=i;
-                var part=ScenePreferences.Items[i];
+                var part=ScenePreferences.Cards[i];
                 bool On()=>part.Read(Cfg);
                 var b=Put(root,part.Setting,Left+(tile+gap)*i,705,tile,158,()=>{
                     part.Write(Cfg,!On());AstraSettings.NotifyChanged();

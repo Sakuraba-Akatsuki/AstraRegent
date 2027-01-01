@@ -94,6 +94,12 @@ public static class AstraBaseLibConfig
         set { Values.ThemeEvents = value; ValueChanged(); }
     }
 
+    public static bool ThemeSelector
+    {
+        get => Values.ThemeSelector;
+        set { Values.ThemeSelector = value; ValueChanged(); }
+    }
+
     [ConfigSection("CombatFX")]
     public static bool PresentationLayer
     {
@@ -105,6 +111,12 @@ public static class AstraBaseLibConfig
     {
         get => Values.EnableCardVfx;
         set { Values.EnableCardVfx = value; ValueChanged(); }
+    }
+
+    public static bool EnableAstralWings
+    {
+        get => Values.EnableAstralWings;
+        set { Values.EnableAstralWings = value; ValueChanged(); }
     }
 
     public static FxTierEnum FxTier

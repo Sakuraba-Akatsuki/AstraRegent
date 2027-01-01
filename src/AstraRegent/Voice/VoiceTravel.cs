@@ -36,11 +36,12 @@ internal static partial class VoiceSystem {
         }catch(OperationCanceledException){}catch(Exception ex){Fault("room-result",ex);}
     }
     static void Entered(IRunState runState,AbstractRoom room,Task __result)=>Safe("room",()=>{
-        if(!Here(runState))return;
         if(room is MerchantRoom merchant){
-            _=AfterMerchantEntered(__result,runState,merchant);
+            // The merchant has her own dialogue and visitor scope. Keep other room hooks Regent-only.
+            if(SoloRun&&Available&&!Muted)_=AfterMerchantEntered(__result,runState,merchant);
             return;
         }
+        if(!Here(runState))return;
         if(room.RoomType is RoomType.Event or RoomType.RestSite or RoomType.Treasure)
             _=AfterChoice(__result,runState,room,"map."+room.RoomType+".enter");
     });

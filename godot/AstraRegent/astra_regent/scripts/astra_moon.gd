@@ -4,9 +4,15 @@ extends Node2D
 const ATLAS := preload("res://astra_regent/vfx/a1_moon.png")
 const PARTS := {"throne":[8,8,868,1338,-456.72,-1155.64,750.82,1157.37],"seat":[1245,8,1041,1430,-212.5,-336.9792,542.1875,744.7917],"apex":[2302,8,1109,1375,-447.2705,-295.2854,687.9653,852.9777],"ascent":[3427,8,565,807,-339,-312,565,807],"settle":[8,1911,579,788,-303,-336,579,788],"rail":[603,1911,390,510,-330.43,-583.01,337.35,441.15],"bend":[1134,1911,501,728,-325,-340,501,728],"brace":[1651,1911,459,719,-273,-354,459,719],"restSleeve":[2126,1911,373,661,-2.3973,-19.5205,127.7397,226.3699],"wing":[2515,1911,859,641,-796,-333,859,641],"strikeSleeve":[8,2715,875,447,-188.0546,-25.7679,298.6348,152.5597],"tail":[899,2715,837,245,-770,-63,837,245],"strikeUpper":[3390,1911,181,225,-78.125,-26.0417,94.2708,117.1875],"locks":[3587,1911,176,203,-90,-6,176,203],"restHand":[1752,2715,310,160,-10.6164,-14.0411,106.1644,54.7945],"innerLocks":[3779,1911,120,136,-59,-65,120,136],"strikeHand":[2078,2715,322,116,-12.4138,-13.4483,111.0345,40],"palm":[2416,2715,188,106,-13.0208,-39.5833,97.9167,55.2083]}
 const GUIDE := {"seat":[390,-73,-256,-55,4,-271,261,-115],"apex":[557,-135,-243,-98,-34,-242,237,-135],"brace":[361,-54,-291,-28,41,-296,180,31],"bend":[380,8,-272,39,103,-284,171,63],"ascent":[488,-97,-241,-69,-15,-253,218,58],"settle":[450,-60,-266,-29,24,-272,272,130]}
+const VOID_ART := preload("res://astra_regent/scripts/astra_rp_vd_void.gd")
 const DETAIL_FRAGMENT := """
 shader_type canvas_item;
 render_mode unshaded;
+""" + VOID_ART.INK + """
+uniform vec2 void_belt;
+uniform vec2 void_palm;
+// x cast time, y dissolved coverage, z forearm roll, w airborne amount.
+uniform vec4 edict = vec4(0.);
 // Shared, in the body's own model space. No screen sampling or TIME.
 // k=0 body/garments, 1 wings and tail, 2 throne and the front armrest.
 uniform float farewell = -1.0;
@@ -104,6 +110,13 @@ void fragment(){
     vec2 dy=dFdy(UV);
     if (TEXTURE_PIXEL_SIZE.x > .00025) {
         COLOR=texture(TEXTURE,UV)*tint;
+        // Solid digits take the same ink as their cuff. Spare the eyes.
+        if (TEXTURE_PIXEL_SIZE.x>.99 && void_ink.x>.001 && distance(ash_local,void_palm)<54.) {
+            COLOR.rgb=vf_dye(COLOR.rgb,(ash_local-void_belt+vec2(0.,76.))*.0035,.19,.0,.0);
+        }
+        if (edict.y>.0 && ash_local.y< -82.) {
+            COLOR.a*=1.-smoothstep(.20,.86,edict.y);
+        }
     } else {
         float px=max(length(dx/TEXTURE_PIXEL_SIZE),length(dy/TEXTURE_PIXEL_SIZE));
         float lod=clamp(log2(max(1.,px*.44)),0.,2.55);
@@ -119,6 +132,61 @@ void fragment(){
         float strength=mix(.35,.69,smoothstep(.7,3.75,px));
         rgb+=clamp(detail*strength,-.112,.084)*smoothstep(.25,.79,min(ink.a,surround.a*.25));
         float aa=clamp(ink.a+.118*(ink.a-surround.a*.25),0.,1.);
+        if (void_ink.x>.001 && aa>.001 && farewell<0.) {
+            vec2 texel_at=UV/TEXTURE_PIXEL_SIZE;
+            float throne=((texel_at.x<885. && texel_at.y<1360.) ||
+                (texel_at.x>600. && texel_at.x<1000. && texel_at.y>1900. && texel_at.y<2430.))?1.:0.;
+            float membrane=(texel_at.x>2514. && texel_at.x<3380. &&
+                texel_at.y>1900. && texel_at.y<2560.)?1.:0.;
+            // Grazing light picks up the outside of the real mesh, as well
+            // as the inked edges on the loose hair, wrists and skirt.
+            float left=textureLod(TEXTURE,UV-2.06*dx,lod).a;
+            float right=textureLod(TEXTURE,UV+2.06*dx,lod).a;
+            float top=textureLod(TEXTURE,UV-2.28*dy,lod).a;
+            float bottom=textureLod(TEXTURE,UV+2.06*dy,lod).a;
+            float pearl=1.-dot(vec4(left,right,top,bottom),vec4(.21,.31,.36,.12));
+            float bevel=clamp(abs(detail)*1.70+max(0.,ink.a-surround.a*.25)*2.1+1.45*pearl+.43*(1.-aa),0.,1.);
+            rgb=vf_dye(rgb,(ash_local-void_belt+vec2(0.,76.))*.0035,bevel,membrane,throne);
+            if (edict.x>.0 && throne<.5) {
+                vec2 q=ash_local-void_belt;
+                // The upturned palm rotates edge on, then the articulated
+                // palm-down drawing takes over behind the same gold cuff.
+                float apex=step(2301.,texel_at.x)*step(texel_at.x,3412.)*step(texel_at.y,1384.);
+                if (apex>.5 && texel_at.y<370.) {
+                    float hand=texel_at.x-3267.+.63*(texel_at.y-269.);
+                    aa*=1.-smoothstep(-4.,3.,hand)*smoothstep(.39,.56,edict.z);
+                }
+                float aureole=edict.w*(.25+.75*smoothstep(.53,.93,edict.x));
+                rgb+=aureole*bevel*vec3(.22,.19,.36);
+                // Keep the flame in the irises, anchored in the actual
+                // drawing. It travels with the head through the nod.
+                if (apex>.5) {
+                    vec2 p=texel_at-vec2(2953.,155.);
+                    vec2 eye=vec2(1.,1.44);
+                    float dist0=min(length(p*eye),length((p-vec2(46.,0.))*eye));
+                    float flame=smoothstep(.39,.685,edict.x)*(1.-smoothstep(1.06,1.219,edict.x));
+                    float shade=1.-smoothstep(18.,83.,length((p-vec2(12.,16.))*vec2(.89,1.)));
+                    rgb=mix(rgb,vec3(.028,.016,.065)+.34*rgb,shade*flame);
+                    rgb+=flame*(vec3(1.22,1.18,1.46)*(1.-smoothstep(6.,15.,dist0))+
+                        vec3(.48,.51,1.)*exp(-dist0*.066));
+                }
+                if(edict.y>.0) {
+                    // A noisy boundary breaks up at the hem and fingertips
+                    // first. The last part to vanish is the face. Reverse the
+                    // topology on the throne so the bodice returns first.
+                    vec2 center=edict.x<1.306?vec2(-18.,-128.):vec2(-7.,-124.);
+                    vec2 delta=(q-center)*vec2(1.66,.83);
+                    float noise=.52*mist(q*.019)+.30*mist(q*.079)+.18*scatter(floor(q*.28));
+                    float frontier=.79-.494*clamp(length(delta)/419.,0.,1.)+.34*(noise-.5);
+                    float edge0=frontier-edict.y;
+                    float seam0=exp(-abs(edge0)*25.);
+                    float sparks=smoothstep(.81,.99,scatter(floor(.126*q)));
+                    vec3 light=mix(vec3(.31,.25,.87),vec3(.86,.94,1.),noise);
+                    rgb+=light*(seam0*1.65+exp(-abs(edge0)*7.)*(.22+sparks*1.08));
+                    aa*=smoothstep(-.024,.039,edge0);
+                }
+            }
+        }
         COLOR=vec4(clamp(rgb,vec3(.0),vec3(1.)),aa)*tint;
     }
     if (hearth>0.0) {
@@ -143,6 +211,16 @@ var tracing := false
 var hidden_source := false
 var old_alpha := 1.
 var idle_scene := ""
+var _void_ink:=Vector4.ZERO
+var _edict:=false
+var _edict_tier:=2
+var _edict_roll:=.0
+var _edict_cut:=.0
+var _edict_press:=.0
+var _edict_high:=.0
+var _edict_wrist:=Transform2D.IDENTITY
+var _edict_node:Node2D
+var _edict_material:ShaderMaterial
 var model_fit := Transform2D(0.,Vector2.ONE*1.235,0.,Vector2(0.,-22.))
 var clock := 0.
 var action := ""
@@ -304,7 +382,9 @@ func _exit_tree() -> void:
 	_restore()
 
 func cancel() -> void:
+	_end_edict()
 	if ash_t>=.0:moonfall_end()
+	if _void_ink.x>.0:dress_void(Vector4.ZERO)
 	recoil_left=.0
 	_recoil_from=Vector4.ZERO
 	_restore()
@@ -321,6 +401,7 @@ func cancel() -> void:
 
 func begin(id: String, strength: int, key: int, instant: bool, is_attack: bool) -> void:
 	if instant:return
+	_end_edict()
 	grip_stamp=-1.
 	press_stamp=-1.
 	_play_started(id,is_attack)
@@ -349,6 +430,46 @@ func finish(id: String,key: int) -> void:
 	if id==action and id in CHANNELS and stop<.0 and (key==card_key or key==0 or card_key==0):
 		stop=maxf(.63,age+.245)
 
+func void_crest_canvas()->Vector2:
+	return get_global_transform_with_canvas()*(_chair_xf()*Vector2(-143.,-910.))
+
+func void_brow_canvas()->Vector2:
+	# The midpoint of the eyes on the open drawing. Use the same neck
+	# rotation and torso lean as the skin, including incoming recoil.
+	var local:=_edict_point(Vector2(-29.,-204.),.0,.0)
+	return get_global_transform_with_canvas()*(belly+local*size_k)
+
+func void_hand_canvas()->Vector2:
+	var anchor:=resting*Vector2(72.,3.)
+	if _edict and pose=="apex":
+		return get_global_transform_with_canvas()*(_edict_wrist*Vector2(59.,2.))
+	if action=="void_form" and finger_mix>.005:
+		# Index finger matches the three extended phalanges in _flex_hand.
+		var angle:=.191-.312*finger_mix-.147*point_index
+		var tip:Vector2=KNUCKLES[0]+Vector2.from_angle(angle)*43.
+		# The small residual motes settle back at the armrest. Only the
+		# leading star leaves the finger on its own trajectory.
+		anchor=anchor.lerp(fingers*tip,_window(age,.075,.15,.687,1.276))
+	return get_global_transform_with_canvas()*anchor
+
+func dress_void(ink:Vector4,invocation:bool=false,tier:int=2)->void:
+	if idle_scene!="" or not is_instance_valid(material):return
+	if ink.x<=.0:_end_edict()
+	if invocation and ink.x>.0 and not _edict and action=="void_form" and age<.20 and ash_t<.0:
+		_edict=true
+		_edict_tier=tier
+		live_score=[]
+		_prime_edict()
+	if ink.x>.0 and _void_ink.x<=.0:
+		material.set_shader_parameter("void_cloud",VOID_ART.CLOUD_TEX)
+		material.set_shader_parameter("void_galaxy",VOID_ART.GALAXY)
+	_void_ink=ink
+	material.set_shader_parameter("void_ink",ink)
+	if ink.x>.0:
+		_set_local_basis()
+		material.set_shader_parameter("void_belt",belly)
+		material.set_shader_parameter("void_palm",fingers*Vector2(44.,4.))
+
 func tick(delta: float, vfx: bool) -> void:
 	clock+=delta
 	recoil_left=maxf(.0,recoil_left-delta)
@@ -375,6 +496,7 @@ func tick(delta: float, vfx: bool) -> void:
 	var end := (stop if stop>=0. else 32.) if action in CHANNELS else (1.05 if action=="devastate" else 1.97)
 	if not live_score.is_empty():end=_gesture_end()
 	if action!="" and age>=end:
+		_end_edict()
 		if tracing:print("MOON return ",action," pulses=",index)
 		action=""
 		live_score=[]
@@ -383,7 +505,7 @@ func tick(delta: float, vfx: bool) -> void:
 	# AstraMoonlight is the first child of AstraFxLayer. At the idle
 	# depth, sibling foreground effects also cover the rig during a cast.
 	# Preserve the flight silhouette and the built-in finger sweep.
-	z_index=3 if action=="big_bang" else (2 if action=="devastate" else 0)
+	z_index=3 if action=="big_bang" or (_edict and _edict_high>.02) else (2 if action=="devastate" else 0)
 	if tracing and pose!=previous:
 		previous=pose
 		print("MOON pose ",pose," t=",snappedf(age,.001)," hip=",belly)
@@ -458,8 +580,11 @@ func _animate() -> void:
 		_decree(t)
 	elif action=="big_bang":
 		_ascend(t)
+	elif _edict:
+		_invoke(t)
 	if pose=="seat":
 		_gesture()
+		if _edict:_edict_seated(t)
 		belly+=Vector2(fit_x,float(mount[4])+451.)
 		if idle_scene!="":_room_idle()
 		_take_hit()
@@ -469,6 +594,8 @@ func _animate() -> void:
 		if tracing and CONTACT.has(action):_audit_contact()
 	elif recoil_left>.0:
 		_take_hit()
+	if _edict:
+		_sync_edict()
 	if tracing and action in ["devastate","big_bang"]:
 		print("MOON body ",action," ",pose," ",snappedf(age,.001)," ",snappedf(belly.x,.01)," ",snappedf(belly.y,.01)," ",size_k," ",snappedf(lean,.001)," ",snappedf(reach,.001))
 
@@ -797,6 +924,221 @@ func _ascend(t: float) -> void:
 	flight_dock=z[12]
 	flight_tip=z[13]
 
+# Void Form: leave the chair on its original transform, lift into the open
+# drawing, roll the outside wrist, press the palm and return as stardust.
+# The chair and the torso both retain their measured bind-space scale.
+func _invoke(t:float)->void:
+	_edict_roll=smoothstep(.638,.808,t)
+	_edict_press=smoothstep(.746,.974,t)-.154*smoothstep(1.004,1.247,t)
+	_edict_high=_window(t,.061,.281,1.256,1.723)
+	_edict_cut=_window(t,.81,1.298,1.321,1.776)
+	var brace:=_window(t,.0,.106,.13,.267)
+	var wake:=_window(t,.148,.54,.712,1.009)
+	var draw:=_window(t,.349,.707,.751,1.115)
+	var fall:=smoothstep(.856,1.359,t)
+	var glide:=smoothstep(.174,1.052,t)
+	# The shoulders lead the lift. The head and the trailing folds stop
+	# at different times so the apex never looks like a still frame.
+	var rise:=smoothstep(.116,.794,t)
+	lift=rise-.163*fall
+	step=smoothstep(.089,.31,t)
+	if t<.088 or t>=1.304:
+		step=.0
+		lift=.0
+		return
+	if t<.154:pose="brace"
+	elif t<.213:pose="bend"
+	elif t<.284:pose="settle"
+	elif t<.367:pose="ascent"
+	else:pose="apex"
+	var split:=.69 if party else 1.
+	belly.x=-8.+split*(49.*smoothstep(.082,.308,t)+184.*glide+12.*_edict_press)
+	belly.y=-477.515+10.*brace-405.*rise+68.*fall
+	support_x=belly.x-54.*step
+	lean=.058*brace-.053*wake+.108*_edict_press
+	neck=.044*brace-.075*draw+.162*_edict_press
+	arm_open=.19*(1.-wake)
+	feathers=.0
+	cloth_drag=.067*_window(t,.11,.389,.49,.859)-.085*draw+.036*_edict_press
+	flight_curl=.041*wake-.139*_window(t,.457,.852,.946,1.19)
+	flight_locks=.043*draw+.114*fall
+	flight_train=-.119*_window(t,.315,.735,.816,1.16)
+	flight_dock=.131*rise-.22*fall
+	flight_tip=.52*_window(t,.204,.703,.78,1.29)-.27*fall
+
+func _edict_seated(t:float)->void:
+	var wait:=_window(t,.0,.081,.108,.218)
+	var land:=_window(t,1.286,1.39,1.552,1.932)
+	var ease:=smoothstep(1.547,1.964,t)
+	lean+=.046*wait+.067*land+.004*sin(2.25*clock)*ease
+	neck+=.058*wait+.129*land+.008*sin(2.25*clock-.7)*ease
+	shoulder_shift-=.251*land
+	elbow_shift-=.311*land
+	hand_shift+=.235*land
+	hem_shift+=.26*_window(t,1.282,1.39,1.575,1.921)
+	belly.y+=6.*wait-1.85*sin(clock*2.25)*ease
+	wing_angle+=.024*sin(clock*2.25-.48)*ease
+	glint=_window(t,1.386,1.567,1.677,1.941)
+
+func _edict_point(p:Vector2,wind:float,silk:float)->Vector2:
+	var q:=p
+	var face:=(1.-smoothstep(-162.,-121.,p.y))*(1.-smoothstep(77.,149.,absf(p.x+44.)))
+	var skull:=Vector2(-27.,-132.)
+	q=skull+(q-skull).rotated(neck*face)
+	var draw:=_window(age,.372,.682,.731,.91)
+	var opening:=1.-smoothstep(.364,.553,age)
+	var follow_arm:=smoothstep(.82,1.019,age)
+	if p.x>20.:
+		# Shoulder, elbow and carpal joint. The proximal sleeve only
+		# follows the upper arm. Its free end falls behind the forearm.
+		var upper_arm:=Vector2(34.,-86.)
+		var elbow:=Vector2(93.,-89.)
+		var joint:=Vector2(150.,-132.)
+		var down:=.43*_edict_press-.16*draw+.243*opening
+		var bend:=.403*follow_arm-.194*draw+.143*opening
+		# Below the elbow the sleeve hangs under gravity. Transmit the
+		# displacement, not a rotation across the narrow gap at the waist.
+		var contact:=smoothstep(29.,96.,p.x)
+		var loose:=smoothstep(-94.,20.,p.y)
+		var proximal:=contact*(1.-loose)
+		var distal:=smoothstep(91.,138.,p.x)*(1.-smoothstep(-106.,-24.,p.y))
+		var palm:=smoothstep(145.,163.,p.x)*(1.-smoothstep(-114.,-80.,p.y))
+		var tip:=q-joint
+		tip.y*=1.-.84*smoothstep(.0,.533,_edict_roll)
+		var roll:=.21*draw+.135*_edict_roll
+		q=q.lerp(joint+tip.rotated(roll),palm)
+		q=elbow+(q-elbow).rotated(bend*distal)
+		q=upper_arm+(q-upper_arm).rotated(down*proximal)
+		var train:=loose*smoothstep(58.,135.,p.x)*(1.-smoothstep(86.,261.,p.y))
+		q.y+=train*down*84.
+		q.x-=train*down*17.
+	else:
+		var origin:=Vector2(-76.,-96.)
+		var extend:=smoothstep(93.,204.,-p.x)*(1.-smoothstep(-82.,139.,p.y))
+		var turn:=.212*draw-.209*opening-.126*_edict_press
+		q=origin+(q-origin).rotated(extend*turn)
+		var locks:=smoothstep(92.,277.,-p.x)*smoothstep(-107.,74.,p.y)*(1.-smoothstep(161.,337.,p.y))
+		q=q.rotated((wind+flight_locks*.51)*locks)
+	var hem:=smoothstep(101.,467.,p.y)*smoothstep(83.,269.,absf(p.x))
+	var ends:=silk+flight_train*smoothstep(94.,356.,p.y)
+	return q.rotated(lean*(1.-smoothstep(-49.,208.,p.y))+ends*hem)
+
+func _sync_edict()->void:
+	if pose=="apex":
+		var hinge:=_edict_point(Vector2(150.,-132.),.0,.0)
+		var palm_angle:=-.283+.351*_edict_press
+		var section:=lerpf(.12,1.,smoothstep(.453,.968,_edict_roll))
+		_edict_wrist=Transform2D(palm_angle,Vector2(1.,section)*size_k*.907,.0,belly+hinge*size_k)
+	material.set_shader_parameter("edict",Vector4(age,_edict_cut,_edict_roll,_edict_high))
+	if is_instance_valid(_edict_node):
+		_edict_node.visible=_edict_tier>0 and age>.897 and age<1.925
+		if _edict_node.visible:_edict_material.set_shader_parameter("time_cast",age)
+
+func _end_edict()->void:
+	if not _edict:return
+	_edict=false
+	_edict_high=.0
+	_edict_cut=.0
+	_edict_press=.0
+	_edict_roll=.0
+	if is_instance_valid(material):material.set_shader_parameter("edict",Vector4.ZERO)
+	if is_instance_valid(_edict_node):_edict_node.hide()
+
+# Bind-space samples from the original airborne and seated drawings.
+# The same particle has a location on each silhouette; it is never
+# respawned in a random screen rectangle or integrated using frame count.
+const EDICT_SAMPLES := [582006,780524,326263,766227,819127,566121,803806,774463,821864,647029,700054,862456,286385,101852,762903,303419,392873,225836,409345,121372,762777,607150,839923,508310,721437,795133,630120,504986,639817,447049,324802,890648,192456,680846,283060,821427,429703,502249,790221,321352,386501,540977,838336,779374,207191,720287,209365,222949,797870,698904,756404,177722,628533,745557,750343,562797,524069,851483,558599,364680,503399,614236,377115,510484,495163,711614,745431,206041,338386,637206,239420,727810,358619,665087,463520,765077,925178,616536,589092,384200,393586,568859,733872,881976,280886,873303,769551,458609,781986,793545,786897,236096,236809,715376,731260,79319,564660,455285,353707,912031,223662,276688,826776,808717,247656,553687,55912,444312,796720,577095,196218,318740,20945,260803,675497,749756,313829,697754,825188,265715,878651,180459,427403,292446,498925,877064,803368,432315,551513,363968,265002,761316,841073,481579,497337,269913,340560,708290,301832,773750,484190,518720,763490,281473,855681,742107,651940,212689,606000,489102,295184,785436,785310,527830,440988,737196,450373,377702,556425,387962,612062,313116,415843,723611,406733,189845,255305,764640,480866,899597,806106,284211,685757,343298,483040,792959,129608,460196,258629,521457,532304,366142,557886,859005,543277,403846,324089,723025,597764,290272,439526,402259,726349,122522,598477,229724,771013,626796,695143,827489,674784,410932,728523,454135,732410,412082,441700,901184,784160,728960,923004,616973,622471,611624,154165,244332,401109,351533,833550,327413,634594,465108,843247,824038,836161,148104,482729,381589,849309,708727,718113,635032,659026,777074,352995,268452,306031,511634,359056,624059,932390,838773,703816,668411,87555,106051,866654,656852,310505,73258,814341,545452,533892,446612,217600,830100,563947,335649,738783,736046,341710,95791,473343,822577,641680,195068,505573,369466,632294,670586,241008,148816,571033,459046,884276,799607,909857,395047,664650,331175,262391,748169,170636,136819,699617,243182,257916,270626,528980,375965,428553,257479,318028,162401,800044,801194,844834,709877,399648,563510,234946,380439,422492,1006086,465694,796283,385350,494013,396197,692532,628970,660176,275975,537216,425229,329001,295770,606713,550363,833861,388675,439837,486490,394736,433465,657564,833424,676647,113136,865067,791809,811017,374377,661763,810891,629683,529693,215426,820714,329587,846571,861743,743694,39441,863917,771139,775613,625209,332325,677084,588654,819253,617686,669999,398498,603389,538803,114286,598915,756842,713202,667261,367292,575944,732721,225123,680408,230035,703379,702229,639506,475517,183783,555275,804518,213839,610912,414256,336086,468432,844397,457459,434926,775924,238270,716963,167312,662350,645879,153015,417580,747019,811604,737322,391412,813191,522919,447762,487952,787610,620297,194756,311655,254155,306743,531154,279299,368879,375527,278149,740957,569572,853070,536066,31205,683146,844708,469893,451961,467282,674910,415406,470606,798457,210515,585330,672173,456872,348796,816515,689081,668849,850770,869979,779248,222512,832274,780836,655264,319178,359769,471756,346622,249243,452673,424079,644417,476667,839486,523632,204453,722898,681559,692843,704966,686470,627383,619147,345472,586918,357906,218751,980504,507160,943674,271063,584180,253718,753080,371053,490252,654114,271776,423642,305593,716526,287535,845984,633444,808280,247069,889187,182633,712051,427840,99989,580856,298508,334499,438376,362380,406020,81493,500075,739496,874890,573770,673323,872153,187982,146953,372203,643267,604539,789071,649329,416993,579269,175548,595153,856394,640967,809430,546602,542127,768401,419168,650790,710464,580419,638356,957971,835011,337236,135669,938763,161251,687620,693993,590242,310942,707140,88705,245482,198955,289122,663937,293596,231185,201129,755254,398935,185245,896710,572183,913181,516546,646591,757992,691382,263541,751930,689207,445899,751493,773313,407170,515833,449223,760166,297358,302269,462370,202279,652653,178872,463958,945537,641093,621885,492863,684296,815803,678234,174398,697443,252568,651503,322939,250394,528543,828950,687931,725199,207777,410495,897423,273238,744845,548189,199542,354145,346933,663500,785747,857544,434615,591392,603826,599627,379289,593566,596303,609450,615823,188695,804956,538366,886450,190156,436076,601215,300682,480429,169486]
+const EDICT_MOTES := """
+shader_type canvas_item;
+render_mode blend_add,unshaded;
+uniform float time_cast=0.;
+uniform float tier=1.;
+varying vec2 ray;
+varying vec4 light;
+varying float flare;
+void vertex(){
+    vec2 start=VERTEX;
+    vec2 end=vec2(-8.,-477.515)+.788*(vec2(-212.5,-336.979)+COLOR.rg*vec2(542.188,744.792));
+    float n=fract(COLOR.a*92.71+COLOR.g*33.936);
+    float seed=fract(COLOR.r*87.12+COLOR.a*52.735);
+    float w=fract(COLOR.b*53.83+COLOR.r*8.141);
+    float t=time_cast;
+    float h=smoothstep(-1020.,-390.,start.y);
+    float born=.942+.084*seed+.116*(1.-h);
+    float duration=.586+.115*w+.086*n;
+    float u=clamp((t-born)/duration,0.,1.);
+    float p=smoothstep(.0,1.,u);
+    float arch=sin(3.14159265*p);
+    float angle=6.283185*(n*.54+u*.72)+w*.43;
+    float grouping=seed>.5?1.:-1.;
+    float depth=sin(angle)*grouping;
+    float radius=(138.+177.*w)*arch;
+    vec2 mid=mix(start,end,p);
+    mid.x+=grouping*radius*cos(angle)+(n-.5)*82.*arch;
+    mid.y+=arch*(-109.-102.*n+depth*93.)+(w-.5)*92.*arch;
+    float a=smoothstep(.0,.21,u)*(1.-smoothstep(.59,1.,u));
+    float gleam=pow(.5+.5*cos(w*56.+u*9.41),5.);
+    float jewel=smoothstep(.91,1.,n);
+    flare=jewel*(.42+.58*gleam);
+    float size=(5.3+9.5*w+3.2*gleam+47.*flare)*(1.+.26*depth);
+    vec3 tint=mix(vec3(.52,.37,1.),vec3(.58,.85,1.),seed);
+    tint=mix(tint,vec3(1.,.80,.43),smoothstep(.853,.995,w));
+    tint=mix(tint,vec3(1.),.32*COLOR.b+.26*flare);
+    a*=.34+.44*COLOR.b+.23*gleam+.21*depth;
+    if(seed>tier)a=0.;
+    ray=UV;
+    light=vec4(tint,a);
+    VERTEX=mid+UV*(a>.002?size:0.);
+}
+void fragment(){
+    vec2 q=abs(ray);
+    float r=length(q);
+    float core=exp(-31.*r*r);
+    float haze=exp(-4.26*r)*(1.-smoothstep(.62,.96,r));
+    float cross0=exp(-min(q.x,q.y)*73.)*pow(max(0.,1.-r),2.);
+    float spark=1.-smoothstep(.028,.134,q.x+q.y);
+    float lit=mix(.75*core+.68*haze,.51*haze+1.43*cross0+spark,flare);
+    COLOR=vec4(mix(light.rgb,vec3(1.),.62*core),clamp(light.a*lit,.0,1.));
+}
+"""
+func _prime_edict()->void:
+	if _edict_tier<1:return
+	if not is_instance_valid(_edict_node):
+		var shader:=Shader.new()
+		shader.code=EDICT_MOTES
+		_edict_material=ShaderMaterial.new()
+		_edict_material.shader=shader
+		_edict_node=Node2D.new()
+		_edict_node.name="AstraReturningStars"
+		_edict_node.material=_edict_material
+		_edict_node.hide()
+		add_child(_edict_node)
+		_edict_node.draw.connect(_draw_returning_stars)
+	_edict_material.set_shader_parameter("tier",1. if _edict_tier>1 else .53)
+
+func _draw_returning_stars()->void:
+	if not _edict or not is_instance_valid(_edict_node):return
+	var points:=PackedVector2Array()
+	var tex:=PackedVector2Array()
+	var colors:=PackedColorArray()
+	var indices:=PackedInt32Array()
+	var corners:=[Vector2(-1.,-1.),Vector2(1.,-1.),Vector2(1.,1.),Vector2(-1.,1.)]
+	var hip:=Vector2(146. if party else 230.,-861.)
+	for i in EDICT_SAMPLES.size():
+		var first:=points.size()
+		var a:int=EDICT_SAMPLES[i]
+		var b:int=FALL_SAMPLES.seat[i]
+		var uv:=Vector2(a&1023,(a>>10)&1023)*.0009765625
+		var p:=_horn_joint("apex",Vector2(-447.2705,-295.2854)+uv*Vector2(687.9653,852.9777))
+		var origin:=hip+_edict_point(p,-.022,.0)*fit_ratio
+		var label:=Color(float(b&1023)/1024.,float((b>>10)&1023)/1024.,float(b>>20)/255.,float((i*83)%251)/250.)
+		for c:Vector2 in corners:
+			points.append(origin)
+			tex.append(c)
+			colors.append(label)
+		indices.append_array(PackedInt32Array([first,first+1,first+2,first,first+2,first+3]))
+	RenderingServer.canvas_item_add_triangle_array(_edict_node.get_canvas_item(),indices,points,colors,tex)
+
 # Precompute UVs and topology once per model, retaining separate pivots
 # for the cuff, wrist, folded torso and membrane attachment.
 func _mesh(id: String,n: int,m: int) -> void:
@@ -869,7 +1211,7 @@ func _tail() -> void:
 		fly.y-=48.*smoothstep(.79,1.,t)
 		# Use the same physical shortening for every airborne cel. Apply
 		# it about the hip after adding follow-through to preserve the root.
-		if depart>.0 and action=="big_bang":
+		if depart>.0 and (action=="big_bang" or _edict):
 			var tilt:=lerpf(flight_dock,flight_tip,smoothstep(.115,.90,t))*smoothstep(.0,.37,t)
 			trail+=(fly-prev_fly).rotated(tilt)
 			prev_fly=fly
@@ -887,17 +1229,25 @@ func _tail() -> void:
 	_submit("tail",out,Color(.941,.917,1.))
 
 func _wing(side: float) -> void:
+	if _edict and _edict_high>=.999:return
 	# The wrist follows the shoulder; the fingers bank about the wrist.
 	# Project the two hinges and the membrane camber from 3D.
 	var rest:PackedVector2Array=meshes.wing[0]
 	var result:=PackedVector2Array()
 	var scale_w:=length_k*(.91 if side>0. else 1.)
+	if _edict:scale_w*=1.-.996*_edict_high
 	var socket:=belly+Vector2(42.*side-24.+31.*lean,-78.)*size_k
 	var stroke:=wing_angle+.061*side
 	var beat:=action=="big_bang" and step>.0
 	if beat:socket+=(Vector2(42.*side-24.,-78.).rotated(lean)-Vector2(42.*side-24.+31.*lean,-78.))*size_k
 	var sweep:=.34+.27*side*lean+.41*feathers+.012*sin(clock*2.31)-.18*flight_wrist
 	var folded:=1.-smoothstep(.0,.813,step)
+	if _void_ink.x>.0 and folded>.0:
+		# A quiet seated silhouette. Keep the original wing joints for flight
+		# and for the brief recoil on an enemy hit.
+		var fold_in:=_void_ink.x*_void_ink.z*folded*(1.-smoothstep(.25,.61,wing_angle))
+		scale_w*=1.-.61*fold_in
+		sweep+=.36*fold_in
 	stroke-=.946*folded
 	sweep+=.293*folded
 	scale_w*=1.-.286*folded
@@ -958,7 +1308,8 @@ func _actor() -> void:
 	var rim:=Color(1.+.056*fire,1.+.032*fire,1.+.102*fire)
 	for p in rest:
 		if pose=="apex":
-			result.append(belly+_apex_point(p,hair,ends)*size_k)
+			var at:=_edict_point(p,hair,ends) if _edict else _apex_point(p,hair,ends)
+			result.append(belly+at*size_k)
 			continue
 		var chest_w:=1.-smoothstep(-110.,-5. if pose=="seat" else 54.,p.y)
 		var head_w:=(1.-smoothstep(neck_y-32.,neck_y+15.,p.y))*(1.-smoothstep(77.,127.,absf(p.x)))
@@ -979,6 +1330,9 @@ func _actor() -> void:
 		result.append(belly+q*size_k)
 	if pose=="seat":_seat_back(rim)
 	_submit(pose,result,rim)
+	if _edict and pose=="apex" and _edict_roll>.41:
+		var opacity:=smoothstep(.41,.56,_edict_roll)
+		_part("strikeHand",_edict_wrist,Color(rim,opacity))
 	if pose=="seat":
 		if idle_scene!="rest_site":_part(mount[1],_chair_xf())
 		_seat_front(rim)
@@ -1012,7 +1366,13 @@ func _draw() -> void:
 		_glow(belly+Vector2(7.,67.),Vector2(186.,46.),Color("110e28"),.88)
 	else:
 		_glow(Vector2(support_x,-17.),Vector2(243.,33.),Color("180f34"),.72-.38*lift)
-		_part(mount[0],_chair_xf(),Color(1.-.23*step,1.-.24*step,1.,1.-.47*step-.21*lift))
+		if _edict:
+			var veil:=1.-.59*_edict_high
+			var shade:=Color(veil,veil,.17+.83*veil,1.-.27*_edict_high)
+			_part(mount[0],_chair_xf(),shade)
+			if pose!="seat":_part(mount[1],_chair_xf(),shade)
+		else:
+			_part(mount[0],_chair_xf(),Color(1.-.23*step,1.-.24*step,1.,1.-.47*step-.21*lift))
 	_tail()
 	_wing(1.)
 	_wing(-1.)
@@ -1206,9 +1566,24 @@ func _gesture()->void:
 				cloth_drag=.0
 			elif action=="pale_blue_dot":eyelid=.46*(up-beat)
 			elif action=="void_form":
-				wing_angle+=.209*beat
-				length_k+=.077*beat
-				eyelid=.95*up-.84*beat
+				# A small command from the near hand. The far hand stays
+				# braced on the armrest and the pelvis stays on the seat.
+				var draw_in:=_window(t,.0,.094,.116,.26)
+				var raise_arm:=_window(t,.051,.393,.813,1.404)
+				var point:=_window(t,.168,.389,.614,1.122)
+				var release:=_window(t,.406,.604,.696,1.012)
+				var silk:=_window(t,.11,.509,.872,1.50)
+				eyelid=.0
+				neck+=.052*draw_in-.074*point+.082*release
+				lean-=.037*raise_arm
+				shoulder_shift=.036*draw_in-.68*raise_arm-.116*release
+				elbow_shift=.075*draw_in-1.096*raise_arm+.237*release
+				hand_shift=.11*draw_in+.144*raise_arm-.14*point+.218*release
+				foreshorten=.16*silk+.077*draw_in
+				hem_shift=-.145*silk+.122*release
+				finger_mix=_window(t,.078,.356,.77,1.33)
+				point_index=point
+				cloth_drag-=.029*silk-.032*release
 			elif action=="monologue":
 				neck+=.039*sin(5.*t)*up
 				eyelid*=.39
@@ -1522,6 +1897,14 @@ func _face_at(p:Vector2)->Vector2:
 	return belly+(pivot+(p-pivot).rotated(neck)).rotated(lean)*size_k
 
 func _accent()->void:
+	if _void_ink.x>.04 and _void_ink.z>.28 and eyelid<.72 and ash_t<.0:
+		var strength:=_void_ink.x*_void_ink.z*(1.-maxf(.0,eyelid))
+		var eye:=_face_at(Vector2(1.5,-208.5))
+		_glow(eye,Vector2(32.,19.),Color("ae89ff"),.68*strength)
+		var glint_edge:=PackedVector2Array([_face_at(Vector2(-11.,-212.)),_face_at(Vector2(10.,-208.)),_face_at(Vector2(7.,-204.)),_face_at(Vector2(-3.,-205.))])
+		draw_colored_polygon(glint_edge,Color("f7f6ff",strength))
+		draw_circle(eye,3.22,Color(Color.WHITE,strength))
+		draw_line(_face_at(Vector2(21.,-204.)),_face_at(Vector2(27.,-206.)),Color(ICE,strength*.86),2.46,true)
 	if sunlight>.005 and show_vfx:
 		var cup:=resting*Vector2(49.,-45.)
 		_glow(cup,Vector2(168.,103.),Color("ff9943"),sunlight*.76)
@@ -1857,6 +2240,7 @@ func _take_hit()->void:
 		fingers_closed=.77*catch_body
 
 func _chair_xf() -> Transform2D:
+	if _edict:return Transform2D(.0,Vector2.ONE*.836,.0,Vector2(12.,-9.+1.6*sin(clock*2.25-.31)))
 	var z:=.836-.253*step
 	var bob:=1.6*sin(clock*2.25-.31)*(1.-step)
 	return Transform2D(-.038*step,Vector2.ONE*z,.0,Vector2(12.-168.*step,-9.-66.*step+bob))

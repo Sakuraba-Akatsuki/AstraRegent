@@ -80,6 +80,9 @@ public sealed class RitsuSettingsBridge
                ModSettingsText.Literal("统一停用或恢复出牌特效、特写、斩杀和战败演出。"))
            .AddToggle("enable_card_vfx", ModSettingsText.Literal("出牌星轨特效与拖尾"),
                BoolBind("enable_card_vfx", () => AstraSettings.Current.EnableCardVfx, v => AstraSettings.Current.EnableCardVfx = v))
+           .AddToggle("enable_astral_wings",ModSettingsText.Literal("辉星星翼"),
+               BoolBind("enable_astral_wings",()=>AstraSettings.Current.EnableAstralWings,v=>AstraSettings.Current.EnableAstralWings=v),
+               ModSettingsText.Literal("6 颗连星，12 颗展翼，消耗时星光归掌。保留原辉星计数。"))
            .AddChoice("fx_tier", ModSettingsText.Literal("特效画质与亮度档位"),
                IntBind("fx_tier", () => AstraSettings.Current.FxTier, v => AstraSettings.Current.FxTier = v),
                new[]

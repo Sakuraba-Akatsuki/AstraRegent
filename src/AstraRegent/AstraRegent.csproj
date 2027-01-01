@@ -130,6 +130,13 @@
     <Compile Include="Settings/ModulePolicy.cs" />
     <Compile Include="Settings/ModuleShelf.cs" />
     <Compile Include="Settings/StudioMenus.cs" />
+    <Compile Include="Settings/QuickSettings.cs" />
+    <Compile Include="Voice/Farewell.cs" />
+    <Compile Include="Voice/VoiceExtras.cs" />
+    <Compile Include="Wings/Binding.cs" />
+    <Compile Include="Wings/Flow.cs" />
+    <Compile Include="Wings/Kinematics.cs" />
+    <Compile Include="Wings/WingLight.cs" />
     <EmbeddedResource WithCulture="false" Include="../../build/base/embedded/Astra.MerchantClips.bin" LogicalName="Astra.MerchantClips" />
     <EmbeddedResource WithCulture="false" Include="../../build/base/embedded/Astra.MerchantIndex.bin" LogicalName="Astra.MerchantIndex" />
     <EmbeddedResource WithCulture="false" Include="../../build/base/embedded/Astra.Mouth.bin" LogicalName="Astra.Mouth" />
@@ -214,6 +221,9 @@
     <EmbeddedResource WithCulture="false" Include="../../build/base/embedded/Qwen.Front.Keys.bin" LogicalName="Qwen.Front.Keys" />
     <EmbeddedResource WithCulture="false" Include="../../build/base/embedded/AstraRegent.Astral.qwen-l2d-front.png.bin" LogicalName="AstraRegent.Astral.qwen-l2d-front.png" />
     <EmbeddedResource WithCulture="false" Include="../../build/base/embedded/Qwen.Lips.bin" LogicalName="Qwen.Lips" />
+    <EmbeddedResource WithCulture="false" Include="../../build/base/embedded/Astra.Extra.tsv.bin" LogicalName="Astra.Extra.tsv" />
+    <EmbeddedResource WithCulture="false" Include="../../build/base/embedded/Astra.Extra.pack.bin" LogicalName="Astra.Extra.pack" />
+    <EmbeddedResource WithCulture="false" Include="../../build/base/embedded/Astra.Stars04.bin" LogicalName="Astra.Stars04" />
     <Reference Include="BaseLib" HintPath="$(WorkshopDir)/3737335127/BaseLib/BaseLib.dll" Private="false" />
     <Reference Include="STS2-RitsuLib.Settings" HintPath="$(WorkshopDir)/3747602295/shared/STS2-RitsuLib.Settings.dll" Private="false" />
     <Reference Include="STS2-RitsuLib.Shared" HintPath="$(WorkshopDir)/3747602295/shared/STS2-RitsuLib.Shared.dll" Private="false" />

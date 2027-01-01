@@ -106,14 +106,14 @@ internal static partial class VoiceSystem {
     }
     static void Saved(ICombatState combatState,Creature creature)=>Safe("saved",()=>{
         if(!Ours(combatState))return;
-        if(creature==hero!.Creature){deathAt=0;hp=creature.CurrentHp;ZeroPain();return;}
+        if(creature==hero!.Creature){deathAt=0;awaitingDeath=null;hp=creature.CurrentHp;ZeroPain();return;}
         Prevented(creature);
     });
     static void Death(ICombatState combatState,Creature creature,bool wasRemovalPrevented)=>Safe("death",()=>{
         if(!Ours(combatState)||won)return;
         if(wasRemovalPrevented){Saved(combatState,creature);return;}
         if(creature==hero!.Creature){
-            if(creature.IsDead)deathAt=Now+160;
+            if(creature.IsDead){deathAt=Now+160;RequestDefeat(hero,"after-death");}
         }else if(creature.IsEnemy)EnemyFell(creature);
     });
     static void Concluded(ICombatState combatState)=>Safe("victory",()=>{
@@ -134,11 +134,7 @@ internal static partial class VoiceSystem {
             Trace($"VICTORY candidate={l?.Id} turn={turns} intact={!lostHealth}");
             Speak(l,VoiceKind.Victory,true);
         }else{
-            // No normal-form defeat recording in this bank; never substitute a low HP line.
-            var l=transformed?VoidBank("14"):null;
-            Trace("DEFEAT "+(l?.Id??"silent"));
-            if(l!=null)Speak(l,VoiceKind.Key,true,()=>hero?.Creature.IsDead==true,2600);
-            else if(currentBattle)Halt("defeat");
+            if(hero?.Creature.IsDead==true)ConfirmDefeat(hero,"battle");
         }
     }
     static partial void UpdateEvents(long now){

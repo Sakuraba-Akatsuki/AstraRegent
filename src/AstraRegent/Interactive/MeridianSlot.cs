@@ -76,7 +76,12 @@ internal sealed partial class MeridianSlot
             surface!.GuiInput-=Pointer;
             surface.Draw-=Draw;
             surface.Hide();
-            if(!surface.IsQueuedForDeletion())surface.QueueFree();
+            // The dial can hand the same parent over to the native roster in
+            // this frame. Release the stable hit target name before QueueFree.
+            if(!surface.IsQueuedForDeletion()){
+                surface.Name="AstraMeridianRetiring"+surface.GetInstanceId();
+                surface.QueueFree();
+            }
         }
         surface=null; lens=null; drawn=false;
         loading=null; rig=null; sky=null; bezel=null; dial=null;

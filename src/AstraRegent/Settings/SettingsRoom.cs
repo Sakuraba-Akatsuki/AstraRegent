@@ -11,9 +11,10 @@ internal static partial class MoonInterface
 {
     // One full-screen child per visit. The original settings tabs and scroll
     // position stay in the tree; no stock settings rows are removed or moved.
-    sealed partial class SettingsRoom(NSettingsScreen owner,Button entry)
+    sealed partial class SettingsRoom(Control owner,Control? entry,Action? release=null)
     {
-        internal NSettingsScreen Owner=>owner;
+        internal Control Owner=>owner;
+        internal bool FromShortcut=>release!=null;
         internal bool IsShowing=>!finished&&Live(surface)&&surface.IsVisibleInTree();
         readonly Control surface=new ColorRect{Name="AstraSettingsPage",Color=Col("080d21"),ZIndex=256,
             MouseFilter=Control.MouseFilterEnum.Stop,MouseForcePassScrollEvents=false,ClipContents=true};
@@ -100,7 +101,7 @@ internal static partial class MoonInterface
             watch.ProcessFrame+=Step;
             AstraSettings.Applied+=Changed;
             Refresh();
-            if(entry.HasFocus())entry.ReleaseFocus();
+            if(Live(entry)&&entry!.HasFocus())entry.ReleaseFocus();
             if(NControllerManager.Instance?.IsUsingDirectionalNavigation==true){
                 keyboard=true;FirstFocus();
             }
@@ -222,7 +223,8 @@ internal static partial class MoonInterface
             if(!exiting&&GodotObject.IsInstanceValid(surface)){
                 surface.Hide();surface.QueueFree();
             }
-            if(focus&&Live(entry)&&entry.IsVisibleInTree())entry.GrabFocus();
+            release?.Invoke();
+            if(focus&&Live(entry)&&entry!.IsVisibleInTree()&&entry.FocusMode!=Control.FocusModeEnum.None)entry.GrabFocus();
             dirty=true;
         }
     }

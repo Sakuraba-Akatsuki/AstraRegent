@@ -36,6 +36,8 @@ internal static partial class VoiceSystem {
         Observe(typeof(NDailyRunScreen),"StartNewSingleplayerRun",nameof(OnEmbark),true);
         Observe(typeof(NGame),"_Input",nameof(UserInput),true);
         Observe(typeof(RunManager),"OnEnded",nameof(OnRunEnded),true);
+        Observe(typeof(RunManager),nameof(RunManager.SetUpNewSingleplayer),nameof(StartVoiceRun));
+        Observe(typeof(RunManager),nameof(RunManager.SetUpSavedSingleplayer),nameof(ResumeVoiceRun));
         BindCombat(Observe);
         BindTravel(Observe);
         try{

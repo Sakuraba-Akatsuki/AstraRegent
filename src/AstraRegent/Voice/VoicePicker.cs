@@ -84,6 +84,8 @@ internal static partial class VoiceSystem {
         if(__instance.NetService?.Type!=NetGameType.Singleplayer)return;
         var r=__instance.DebugOnlyGetState();
         if(r==null||r.Players.Count!=1)return;
+        if(!isVictory&&!__instance.IsAbandoned&&r.Players[0].Creature.IsDead)
+            Safe("end-farewell",()=>ConfirmDefeat(r.Players[0],"terminal"));
         string code=Available&&r.Players[0].Character is Regent&&!__instance.IsAbandoned?(isVictory?"V":"L"):"";
         if(!Cfg.VoiceEnabled&& !File.Exists(OutcomePath()))return;
         File.WriteAllText(OutcomePath(),code);
@@ -93,6 +95,7 @@ internal static partial class VoiceSystem {
         var lobby=Lobby(__instance);
         if(!Solo(lobby)||lobby!.LocalPlayer.character is not Regent||!Available||!Cfg.EnableCharSelect)return;
         if(departed&&ReferenceEquals(__instance,picker))return;
+        BeginEmbark();
         departed=true;greetingAt=exitAt=0;
         select.Picked=false;select.ResetWing();
         bool first=select.Depart();

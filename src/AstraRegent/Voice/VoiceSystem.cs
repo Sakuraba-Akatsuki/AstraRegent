@@ -79,6 +79,7 @@ internal static partial class VoiceSystem {
             scene.Root.FocusEntered-=ResetIdle;
         }
         DropShop("shutdown");
+        StopDust();dustPlayer=null;awaitingDeath=null;
         CombatDetach();
         Halt("exit");
         if(Live(layer))layer!.QueueFree();
@@ -108,7 +109,7 @@ internal static partial class VoiceSystem {
             Trace($"STOP {saying.Id} {why}");
         }
         if(Live(player)&&player!.Stream!=null){player.Stop();player.Stream=null;}
-        if(saying?.Reply!=null)EndShopSpeech();
+        if(saying?.AtShop==true)EndShopSpeech();
         ClearCaptions();
         MouthEnd();saying=null;fadeStart=fadeEnd=0;
     }
@@ -146,13 +147,14 @@ internal static partial class VoiceSystem {
         if(!Available||Muted||r.Valid?.Invoke()==false)return false;
         Surface();
         var l=r.Line;
+        if(r.Kind==VoiceKind.Depart)starNoted=false;
         var audio=VoiceBank.Audio(l);
         currentKind=r.Kind;currentBattle=r.Battle;
         player!.Stream=audio;player.VolumeDb=lineDb=Volume();
         player.Play();
         startAt=Now;endAt=startAt+l.Duration;
         saying=l;MouthBegin(l);
-        if(l.Reply!=null)BeginShopSpeech(l);
+        if(l.AtShop)BeginShopSpeech(l);
         recent[l.Bank]=l.Id;
         if(currentBattle)battleRules.Start(currentKind,l.Id,startAt,endAt,Policy);
         LayoutCaption();ShowCaptions(Cfg.VoiceSubtitles);
@@ -161,6 +163,7 @@ internal static partial class VoiceSystem {
         return true;
     }
     static void Pump(long now){
+        TrackEmbark(now);
         if(saying!=null){
             if(!Live(player)||!Live(caption)||!Live(englishCaption)){Halt("lost surface");return;}
             if(fadeEnd>0){
@@ -169,7 +172,7 @@ internal static partial class VoiceSystem {
             }else if(now>=endAt+45||now>=startAt+95&&!player!.Playing)StopSound("end");
             else{
                 if(saying.Reply!=null)StepShopSpeech(saying);
-                if(captionSize!=scene!.Root.GetVisibleRect().Size||!currentBattle&&wardrobeRect!=WardrobeRect())LayoutCaption();
+                if(captionSize!=scene!.Root.GetVisibleRect().Size||!currentBattle&&(wardrobeRect!=WardrobeRect()||hadNativeRow!=NativeRow()))LayoutCaption();
                 ShowCaptions(Cfg.VoiceSubtitles&&now-startAt<saying.Speech+230);
                 float volume=Volume();
                 if(Math.Abs(volume-lineDb)>.1f)player!.VolumeDb=lineDb=volume;
@@ -186,13 +189,14 @@ internal static partial class VoiceSystem {
             if(!attached||scene==null)return;
             long now=Now;
             if(blocked&&!AstraKillShowPatch.IsTakeoverActive)EndShow();
-            if(!Available||Muted||scene.Paused||!Focused||battle!=null&&!over&&MegaCrit.Sts2.Core.Runs.RunManager.Instance.IsPaused){
+            DefeatFrame(now);
+            if(!Available||Muted||MoonInterface.QuickSettingsOpen||scene.Paused||!Focused||saying?.Scene!="defeat"&&battle!=null&&!over&&MegaCrit.Sts2.Core.Runs.RunManager.Instance.IsPaused){
                 if(shopVisit!=null)shopVisit.Next=null;
                 if(Busy)Halt("gate");
                 Quiescent(now);
                 return;
             }
-            if(currentBattle&&!Cfg.EnableCombatModel&&Busy)Halt("model-off");
+            if((currentBattle||saying?.Scene=="defeat")&&!Cfg.EnableCombatModel&&Busy)Halt("model-off");
             Pump(now);
             if(shopVisit!=null)TickShop(now);
             TickPicker(now);

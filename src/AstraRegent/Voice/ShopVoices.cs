@@ -21,8 +21,9 @@ internal static partial class VoiceSystem {
         internal readonly MerchantRoom Room=room;
         internal ShopPending? Next;
         internal int Tried;
-        // A silent visit remains silent. Closing and reopening the shelf does not start a visit.
+        // -1 means ineligible. 0–2 select a full pair. 3 is a Qwen-only visit.
         internal int Script=-1;
+        internal bool WithAstra;
         internal bool Heard;
         internal bool Proceeded;
         internal bool Open=>Live(View)&&Live(View.Inventory)&&View.Inventory.IsOpen;
@@ -30,8 +31,10 @@ internal static partial class VoiceSystem {
     static Visit? shopVisit;
     // Each letter is a complete conversation. Draw without replacement, across audible visits only.
     static int shopRemaining,shopLast=-1;
+    const int QwenSolo=3;
+    static readonly VoiceCycle[] counterPool=[new(4),new(4),new(4),new(4)];
     static bool shopReplyShown;
-    internal static float ShopCaptionTop=>saying?.Reply!=null&&Cfg.VoiceSubtitles&&Live(caption)&&caption!.Visible
+    internal static float ShopCaptionTop=>saying?.AtShop==true&&Cfg.VoiceSubtitles&&Live(caption)&&caption!.Visible
         ?caption.GetGlobalTransformWithCanvas().Origin.Y:float.PositiveInfinity;
     static double shopLatency;
     static CanvasItem? hiddenBubble;
@@ -42,11 +45,13 @@ internal static partial class VoiceSystem {
         observe(typeof(RunManager),nameof(RunManager.Proceed),nameof(ShopExit),false);
         observe(typeof(NMerchantRoom),"_ExitTree",nameof(ShopFreed),true);
     }
+    static bool AstraGuest(IRunState state)=>state.Players.Count==1&&
+        state.Players[0].Character is Regent&&RegentSkin.ForPlayer(state.Players[0]);
     static bool CounterActive(IRunState? state,NStandardMerchantRoom? view){
         return state!=null&&Live(view)&&Cfg.ThemeMerchant&&Cfg.CharacterLayer&&Cfg.EnableMerchant&&
             MoonInterface.ThemeOn&&SoloRun&&RunManager.Instance.IsInProgress&&!RunManager.Instance.IsCleaningUp&&
-            state.CurrentRoom is MerchantRoom&&state.Players.Count==1&&state.Players[0].Character is Regent&&
-            RegentSkin.ForPlayer(state.Players[0]);
+            state.CurrentRoom is MerchantRoom&&state.Players.Count==1&&
+            (MoonInterface.ShopForAllHeroes||AstraGuest(state));
     }
     static Visit? CurrentShop(){
         var rm=RunManager.Instance;
@@ -57,14 +62,15 @@ internal static partial class VoiceSystem {
         var room=(MerchantRoom)state!.CurrentRoom!;
         if(shopVisit==null||!ReferenceEquals(view,shopVisit.View)||!ReferenceEquals(room,shopVisit.Room)){
             DropShop("change");
-            shopVisit=new Visit(view!,room);
+            shopVisit=new Visit(view!,room){WithAstra=AstraGuest(state)};
         }
         return shopVisit;
     }
     static async Task AfterMerchantEntered(Task completed,IRunState state,MerchantRoom room){
         try{
             await completed;
-            if(!Here(state)||!ReferenceEquals(state.CurrentRoom,room))return;
+            if(!Available||Muted||!RunManager.Instance.IsInProgress||RunManager.Instance.IsCleaningUp||
+               !ReferenceEquals(RunManager.Instance.DebugOnlyGetState(),state)||!ReferenceEquals(state.CurrentRoom,room))return;
             var v=CurrentShop();
             if(v!=null&&v.Tried==0)OfferShop(v,ShopBeat.Welcome,385);
         }catch(OperationCanceledException){}catch(Exception e){Fault("merchant-enter",e);}
@@ -113,29 +119,30 @@ internal static partial class VoiceSystem {
         if(!Available||Muted||!Focused||scene==null||scene.Paused)return;
         if(first){
             int rate=Cfg.VoiceChance;
-            if(Roll()>=rate){Trace($"SHOP visit quiet rate={rate}");return;}
-            v.Script=PickShopScript();
-            Trace($"SHOP visit set={(char)('A'+v.Script)} rate={rate}");
+            // Other heroes only hear the shopkeeper. Do not roll or spend a pair.
+            v.Script=v.WithAstra&&Roll()<rate?PickShopScript():QwenSolo;
+            Trace($"SHOP guest astra={v.WithAstra}");
+            Trace(v.Script==QwenSolo?$"SHOP visit solo rate={rate}":$"SHOP visit set={(char)('A'+v.Script)} rate={rate}");
         }
-        if(v.Script<0||Cfg.VoiceChance==0)return;
+        if(v.Script<0)return;
         var now=Now;
         v.Next=new ShopPending(beat,now+delay,now+8500);
         Trace($"SHOP {beat} offered");
     }
     static void TickShop(long now){
         var v=shopVisit!;
-        if(v.Next==null&&saying?.Reply==null)return;
+        if(v.Next==null&&saying?.AtShop!=true)return;
         var manager=RunManager.Instance;
         var state=manager.IsInProgress?manager.DebugOnlyGetState():null;
-        if(Cfg.VoiceChance==0||!CounterActive(state,v.View)||!ReferenceEquals(v.Room,state!.CurrentRoom)||
-            !ReferenceEquals(NMerchantRoom.Instance,v.View)){
+        if(!CounterActive(state,v.View)||!ReferenceEquals(v.Room,state!.CurrentRoom)||
+            !ReferenceEquals(NMerchantRoom.Instance,v.View)||(v.WithAstra&&!AstraGuest(state))){
             DropShop("left or switched");return;
         }
         var map=NMapScreen.Instance;
         bool onMap=Live(map)&&map!.IsOpen;
         if(manager.IsPaused||Overlay()||(onMap&&!v.Proceeded)||Live(map)&&map!.IsTraveling){
             v.Next=null;
-            if(saying?.Reply!=null)Halt("shop-overlay");
+            if(saying?.AtShop==true)Halt("shop-overlay");
             return;
         }
         if(v.Next is not {} job)return;
@@ -148,6 +155,13 @@ internal static partial class VoiceSystem {
         if(!onMap&&!v.View.IsVisibleInTree())return;
         v.Next=null;
         if(v.Script<0)return;
+        if(v.Script==QwenSolo){
+            var cycle=counterPool[(int)job.Beat-1];
+            int pick=cycle.Pick(rolls);
+            var solo=VoiceBank.Extra($"QS{(char)('D'+pick)}{(int)job.Beat}");
+            if(Speak(solo,VoiceKind.Intro))cycle.Commit(pick);
+            return;
+        }
         var line=VoiceBank.Shop($"{(char)('A'+v.Script)}{(int)job.Beat}");
         if(Speak(line,VoiceKind.Intro)&&!v.Heard){
             v.Heard=true;
@@ -156,7 +170,7 @@ internal static partial class VoiceSystem {
         }
     }
     static void DropShop(string reason){
-        if(saying?.Reply!=null)Halt("shop-"+reason);
+        if(saying?.AtShop==true)Halt("shop-"+reason);
         shopVisit=null;
     }
     static void BeginShopSpeech(VoiceLine line){

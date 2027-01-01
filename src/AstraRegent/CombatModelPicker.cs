@@ -42,6 +42,7 @@ internal static partial class MoonInterface
         var entry=owner.GetNodeOrNull<Button>("AstraSettingsEntry");
         if(entry==null){
             var button=SettingsRoom.ActionButton(owner,"AstraSettingsEntry",Vector2.Zero,new(258,86));
+            button.TooltipText=TraditionalText?"Alt+U 直接開啟星穹龍姬設定":Zh?"Alt+U 直接打开星穹龙姬设置":"Alt+U opens Astra settings directly";
             button.Draw+=()=>{
                 bool hot=button.IsHovered()||button.HasFocus();
                 var s=button.Size;var center=s*.5f;
@@ -63,13 +64,17 @@ internal static partial class MoonInterface
                 var last=items.MaxBy(t=>ToLocal(owner,t,new Vector2(t.Size.X,0)).X)!;
                 var start=ToLocal(owner,first,Vector2.Zero);
                 var finish=ToLocal(owner,last,new(last.Size.X,0));
-                bool rightNotices=NGame.Instance?.HasNode("RitsuToastHost")==true;
+                // ArkUI adds its tab to the settings screen itself, outside
+                // SettingsTabManager. Reserve its side even if that tab is
+                // mounted after this button or RitsuLib is not installed.
+                bool reserveRight=ArkUIActive||owner.HasNode("ArkUITab")||
+                    NGame.Instance?.HasNode("RitsuToastHost")==true;
                 float leftRoom=start.X-36,rightRoom=owner.Size.X-finish.X-36;
-                bool left=leftRoom>=195&&(rightNotices||rightRoom<195);
+                bool left=leftRoom>=195&&(reserveRight||rightRoom<195);
                 float w=Math.Clamp(left?leftRoom:rightRoom,195f,258f);
                 button.Size=new(w,86);
                 button.Position=left?new(start.X-18-w,start.Y+2):
-                    rightRoom>=195?new(finish.X+18,finish.Y+2):new(22,Math.Max(191,start.Y+118));
+                    !reserveRight&&rightRoom>=195?new(finish.X+18,finish.Y+2):new(22,Math.Max(191,start.Y+118));
                 button.FocusNeighborLeft=left?new NodePath("."):button.GetPathTo(last);
                 button.FocusNeighborRight=left?button.GetPathTo(first):new NodePath(".");
             }

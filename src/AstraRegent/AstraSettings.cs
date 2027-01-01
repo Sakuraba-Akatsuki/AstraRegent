@@ -22,6 +22,7 @@ public sealed class AstraSettingsData
     public int CombatModelStyle { get => _combatModelStyle; set => _combatModelStyle = value == 1 ? 1 : 0; }
     public bool EnableSovereignBlade { get; set; } = true;
     public bool EnableCardVfx { get; set; } = true;
+    public bool EnableAstralWings { get; set; } = true;
     public bool RegentFxCompat { get; set; } = false;
     public int FxTier { get; set; } = 1; // 0=柔和, 1=标准, 2=华丽
     public bool EnableCutin { get; set; } = true;
@@ -41,6 +42,7 @@ public sealed class AstraSettingsData
     public bool EnableMerchant { get; set; } = true;
     // The room art and its NPC are independently replaceable. The older
     // EnableMerchant / EnableRestSite flags still refer to the player model.
+    public bool ThemeSelector { get; set; } = true;
     public bool ThemeMap { get; set; } = true;
     public bool ThemeShop { get; set; } = true;
     public bool ThemeMerchant { get; set; } = true;
@@ -289,6 +291,7 @@ public static class AstraSettings
             ["combat_model_style"] = c.CombatModelStyle,
             ["enable_sovereign_blade"] = c.CharacterLayer && c.EnableSovereignBlade,
             ["enable_card_vfx"] = c.PresentationLayer && c.EnableCardVfx,
+            ["enable_astral_wings"] = c.PresentationLayer && c.EnableCardVfx && c.EnableAstralWings,
             ["regentfx_compat"] = c.RegentFxCompat,
             ["fx_tier"] = c.FxTier,
             ["enable_cutin"] = c.PresentationLayer && c.EnableCutin,
@@ -336,6 +339,7 @@ public static class AstraSettings
             case "star_scale_pct": c.StarScalePct = Math.Clamp(value.AsInt32(), 60, 160); break;
             case "enable_sfx": c.EnableSfx = value.AsBool(); break;
             case "enable_card_vfx": c.EnableCardVfx = value.AsBool(); break;
+            case "enable_astral_wings": c.EnableAstralWings = value.AsBool(); break;
             case "combat_model_style": c.CombatModelStyle = value.AsInt32(); break;
             case "enable_combat_model": c.EnableCombatModel = value.AsBool(); break;
             case "regentfx_compat": c.RegentFxCompat = value.AsBool(); break;

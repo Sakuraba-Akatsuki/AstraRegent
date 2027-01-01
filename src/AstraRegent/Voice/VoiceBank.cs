@@ -7,6 +7,8 @@ internal sealed record VoiceLine(string Id,string Bank,string Code,string Actor,
     int Duration,int Speech,int Offset,int Count,string English){
     internal int ReplyAt {get;init;}
     internal VoiceLine? Reply {get;init;}
+    internal bool ExtraClip {get;init;}
+    internal bool AtShop=>Scene=="shop";
 }
 internal static partial class VoiceBank {
     static readonly Dictionary<string,VoiceLine> all=new(StringComparer.Ordinal);
@@ -54,7 +56,7 @@ internal static partial class VoiceBank {
     // Retain a bounded number of decoded stream objects; the bank stays seekable in the assembly.
     internal static AudioStreamOggVorbis Audio(VoiceLine l){
         if(cache.TryGetValue(l.Id,out var a)&&GodotObject.IsInstanceValid(a))return a;
-        var source=l.Reply==null?bank!:shopPack!;
+        var source=l.ExtraClip?extraPack!:l.AtShop?shopPack!:bank!;
         var bytes=new byte[l.Count];source.Position=l.Offset;
         source.ReadExactly(bytes);
         var stream=AudioStreamOggVorbis.LoadFromBuffer(bytes);
@@ -65,6 +67,7 @@ internal static partial class VoiceBank {
         return stream;
     }
     internal static void Shutdown(){
+        extraPack?.Dispose();extraPack=null;extras=null;extraFailed=false;
         shopPack?.Dispose();shopPack=null;shopLines=null;shopFailed=false;
         bank?.Dispose();bank=null;all.Clear();groups.Clear();cards.Clear();encounters.Clear();
         cache.Clear();order.Clear();ready=false;failed=false;

@@ -15,18 +15,58 @@ internal static partial class MoonInterface
     // relinquish a control immediately if the player drags it elsewhere.
     internal sealed class SkinPlacement{
         readonly List<(Control widget,Vector2 from,Vector2 to)> changes=new();
+        readonly HashSet<Control> watched=new();
+        Control? host;
+        Vector2 origin;
+        bool scheduled,arranging;
         public void Apply(Control page,Vector2 origin){
+            if(host!=page){
+                Release();
+                host=page;
+                page.ChildOrderChanged+=QueueLayout;
+            }
+            this.origin=origin;
+            Reflow();
+        }
+        // Skin Changer can add the selector after a background has been
+        // rebuilt, or set its default anchor when showing it for a new hero.
+        // Coalesce those notifications and never interfere with a drag.
+        void QueueLayout(){
+            if(arranging||scheduled||host==null||Input.IsMouseButtonPressed(MouseButton.Left))return;
+            scheduled=true;
+            Callable.From(Reflow).CallDeferred();
+        }
+        void Reflow(){
+            scheduled=false;
+            if(!Live(host)||arranging)return;
+            var page=host!;
             void Offset(string name,Vector2 anchor,Vector2 destination){
-                if(page.GetNodeOrNull<Control>(name) is not {} widget||(widget.Position-origin-anchor).Length()>16)return;
+                if(page.GetNodeOrNull<Control>(name) is not {} widget||!Live(widget))return;
+                if(watched.Add(widget)){
+                    widget.VisibilityChanged+=QueueLayout;
+                    widget.ItemRectChanged+=QueueLayout;
+                }
+                if(!widget.IsVisibleInTree()||(widget.Position-origin-anchor).Length()>16)return;
                 var to=origin+destination;
-                changes.Add((widget,widget.Position,to));
+                if(!changes.Any(c=>c.widget==widget))changes.Add((widget,widget.Position,to));
                 widget.Position=to;
             }
-            Offset("STS2SkinSelector",new(333,265),new(772,22));
-            Offset("STS2CharacterSkinMergeControl",new(156,796),new(772,76));
-            Offset("STS2CharacterSkinBundleControl",new(141,850),new(1008,76));
+            arranging=true;
+            try{
+                Offset("STS2SkinSelector",new(333,265),new(772,22));
+                Offset("STS2CharacterSkinMergeControl",new(156,796),new(772,76));
+                Offset("STS2CharacterSkinBundleControl",new(141,850),new(1008,76));
+            }finally{arranging=false;}
         }
         public void Release(){
+            if(GodotObject.IsInstanceValid(host))host!.ChildOrderChanged-=QueueLayout;
+            host=null;scheduled=false;
+            foreach(var widget in watched){
+                if(!GodotObject.IsInstanceValid(widget))continue;
+                widget.VisibilityChanged-=QueueLayout;
+                widget.ItemRectChanged-=QueueLayout;
+            }
+            watched.Clear();
             foreach(var (widget,from,to) in changes)
                 if(Live(widget)&&widget.Position.IsEqualApprox(to))widget.Position=from;
             changes.Clear();
@@ -58,6 +98,16 @@ internal static partial class MoonInterface
     }
     static void InstallLens(Lease skin,bool abyss){
         if(tree==null)return;
+        if(!AstraSettings.Current.ThemeSelector){
+            // The standard picker has an independent wardrobe. Dread and
+            // Blitz use the portrait synchronizer without styling the room.
+            if(abyss||skin.Host is NBlitzScreen){
+                var plain=new ScopeSession(skin,tree,abyss);
+                skin.Retain(plain.Stop);
+                plain.StartPortrait();
+            }
+            return;
+        }
         // Dread composites every portrait and its live background under one
         // grayscale pass. Leave the viewport, character art and rotation alone.
         if(abyss && skin.Host is NDreadScreen dread &&
@@ -169,11 +219,34 @@ internal static partial class MoonInterface
             muted.Clear();
             if(row is Container shelf&&Live(shelf))shelf.QueueSort();
         }
+        bool portraitOnly;
+        public void StartPortrait(){
+            portraitOnly=true;
+            MeridianLoad.Prepare(page);
+            clock.ProcessFrame+=PortraitTick;
+            PortraitTick();
+        }
+        void PortraitTick(){
+            if(stopped||!owner.Active)return;
+            try{
+                bool picked=Live(page)&&page.IsVisibleInTree()&&LensLobby(page)?.LocalPlayer.character is Regent;
+                if(picked){
+                    // Preserve native visuals and hitboxes. Its decorative full-screen
+                    // labels must let pointer events reach the Live2D surface.
+                    if(blitz)LetPass(Ctrl("BlitzPlaceholder"));
+                    if(abyss)LetPass(Ctrl("SubViewportContainer/SubViewport/GrayScaler"));
+                }else if(filters.Count!=0)Restore();
+                SyncLiveScene(picked);
+            }catch(Exception e){GD.Print("UI56 ERROR native portrait "+e);Stop();}
+        }
         public void Start(){if(!daily&&!custom)MeridianLoad.Prepare(page);clock.ProcessFrame+=Tick;Tick();}
         public void Stop(){
             if(stopped)return;
             stopped=true;
-            if(GodotObject.IsInstanceValid(clock))clock.ProcessFrame-=Tick;
+            if(GodotObject.IsInstanceValid(clock)){
+                if(portraitOnly)clock.ProcessFrame-=PortraitTick;
+                else clock.ProcessFrame-=Tick;
+            }
             Leave();
         }
         // Standard already has a selection signal from the original wardrobe.
@@ -426,7 +499,7 @@ internal static partial class MoonInterface
                 ||seats.Any(b=>!Live(b)||!b.IsVisibleInTree()||b.GetParent()!=row)){
                 Leave();return;
             }
-            if(extent!=page.Size){extent=page.Size;origin=PickerOrigin();}
+            if(extent!=page.Size){extent=page.Size;origin=PickerOrigin();skinWidgets.Apply(page,origin);}
             NCharacterSelectButton? selected=null;
             foreach(var b in seats){
                 if(!b.IsSelected)continue;

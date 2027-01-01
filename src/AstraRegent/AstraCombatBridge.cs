@@ -93,6 +93,8 @@ internal static class AstraCombatBridge
     {
         if (__result?.Visuals?.GetNodeOrNull("AstraDirector") is not { } director) return;
         var entity = __result.Entity;
+        // One disposable presentation per local Regent. It does not alter card costs or the HUD.
+        AstralWings.Attach(__result, entity, director);
         director.Set("_read_hovered_card", Callable.From<Control, Variant>(hovered => ReadHoveredCard(hovered, entity)));
         director.Set("_in_card_play", Callable.From(() => NPlayerHand.Instance?.InCardPlay == true));
         director.Set("_read_hp_ratio", Callable.From(() => (float)entity.CurrentHp / Math.Max(1, entity.MaxHp)));

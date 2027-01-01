@@ -3,7 +3,7 @@ using MegaCrit.Sts2.Core.Rooms;
 namespace AstraRegent;
 
 [Flags]
-internal enum ScenePart { None=0,Map=1,Shop=2,Merchant=4,Camp=8,Rewards=16,Events=32 }
+internal enum ScenePart { None=0,Map=1,Shop=2,Merchant=4,Camp=8,Rewards=16,Events=32,Selector=64 }
 
 internal static partial class MoonInterface {
     // ArkUI snapshots its modules at startup. Read the same choices once,
@@ -19,6 +19,10 @@ internal static partial class MoonInterface {
                 var v=cfg.GetValue("modules",key,true);
                 if(v.VariantType==Variant.Type.Bool&&!v.AsBool())arkDisabled.Add(key);
             }
+            // Older files only have the menus choice. ArkUI 1.0.8 inherits
+            // that value until charselect is explicitly set.
+            if(!cfg.HasSectionKey("modules","charselect")&&arkDisabled.Contains("menus"))
+                arkDisabled.Add("charselect");
         }catch(Exception e){
             arkDisabled.Clear();
             GD.Print("[AstraRegent] ArkUI preferences unavailable, using defaults: "+e.GetType().Name);
@@ -50,7 +54,7 @@ internal static partial class MoonInterface {
     }
     static bool ArkFallback(ScenePart part)=>part switch{
         ScenePart.Map=>Ark("map"),ScenePart.Events=>Ark("events"),
-        ScenePart.Merchant=>false,
+        ScenePart.Merchant=>false,ScenePart.Selector=>ArkSelector,
         _=>Ark("rooms")
     };
     // Only mask visual decorations in the region covered by this lease.
@@ -104,6 +108,8 @@ internal static partial class MoonInterface {
     // An overlay can live outside the current room (notably an upgrade,
     // removal, or an open map). Follow the actual owner of each control.
     static ScenePart SceneParts(Control n){
+        if(n.GetType().Name is "NCharacterSelectScreen" or "NBlitzScreen" or "NDreadScreen" or
+           "NCustomRunScreen" or "NDailyRunScreen" or "NCharacterSelectButton" || LensParent(n))return ScenePart.Selector;
         switch(n.GetType().Name){
             case "NMapScreen":return ScenePart.Map;
             case "NEventLayout":return ScenePart.Events;

@@ -6,6 +6,9 @@ internal static partial class VoiceSystem {
     static SystemFont? captionFont,englishFont;
     static Vector2 captionSize;
     static Rect2 wardrobeRect;
+    static bool hadNativeRow;
+    static bool NativeRow()=>Live(picker)&&picker!.IsVisibleInTree()&&
+        (!MoonInterface.ThemeOn||!AstraSettings.Current.ThemeSelector||MoonInterface.ArkSelector);
     static Rect2 WardrobeRect(){
         if(currentBattle||!Live(picker))return default;
         var button=picker!.GetNodeOrNull<Control>("AstraWardrobe/Compact");
@@ -83,9 +86,10 @@ internal static partial class VoiceSystem {
         Vector2 size=scene!.Root.GetVisibleRect().Size;
         if(size.X<1||size.Y<1)return;
         var part=shopReplyShown&&saying.Reply!=null?saying.Reply:saying;
-        if(saying.Reply!=null){
+        if(saying.AtShop){
             part=part with { Caption=part.Actor+"  ·  "+part.Caption };
         }
+        hadNativeRow=NativeRow();
         LayoutPair(part,currentBattle,size);
         wardrobeRect=WardrobeRect();
         ClearWardrobe(wardrobeRect,size);
@@ -111,7 +115,9 @@ internal static partial class VoiceSystem {
         // ArkUI puts the character portraits across the bottom of its page.
         bool arkRow=!combat&&MoonInterface.ArkUIActive&&Live(picker)&&
             picker!.IsVisibleInTree()&&picker.HasNode("ArkStageFrame");
-        float y=Place(englishCaption!,englishFont!,line.English,26,22,true,size.Y*(combat?.690f:arkRow?.775f:.966f));
+        bool variants=picker?.GetType().Name is "NDreadScreen" or "NBlitzScreen";
+        float anchor=combat?.690f:arkRow?.775f:hadNativeRow?(variants?.269f:.786f):.966f;
+        float y=Place(englishCaption!,englishFont!,line.English,26,22,true,size.Y*anchor);
         Place(caption!,captionFont!,line.Caption,32,27,false,y-scale*1.5f);
         caption!.AddThemeColorOverride("font_color",new Color(line.Scene=="shop"&&line.Actor=="Astra"?"eedcff":"fff0ce"));
     }

@@ -24,7 +24,7 @@ internal static class ModulePolicy {
            a.CombatModelStyle!=b.CombatModelStyle||a.EnableSovereignBlade!=b.EnableSovereignBlade||
            a.EnableMerchant!=b.EnableMerchant||a.EnableRestSite!=b.EnableRestSite||a.EnableCharSelect!=b.EnableCharSelect)
             m|=ModuleArea.Characters;
-        if(a.PresentationLayer!=b.PresentationLayer||a.EnableCardVfx!=b.EnableCardVfx||
+        if(a.PresentationLayer!=b.PresentationLayer||a.EnableCardVfx!=b.EnableCardVfx||a.EnableAstralWings!=b.EnableAstralWings||
            a.RegentFxCompat!=b.RegentFxCompat||a.EnableCutin!=b.EnableCutin||a.EnableKillShow!=b.EnableKillShow||
            a.KillShowMinDamage!=b.KillShowMinDamage||a.KillShowSpeedPct!=b.KillShowSpeedPct||
            a.KillShowReportSeconds!=b.KillShowReportSeconds||a.EnableDeathShow!=b.EnableDeathShow)
@@ -41,7 +41,7 @@ internal static class ModulePolicy {
            a.OrbScalePct!=b.OrbScalePct||a.StarOffsetX!=b.StarOffsetX||a.StarOffsetY!=b.StarOffsetY||
            a.StarScalePct!=b.StarScalePct)m|=ModuleArea.Counters;
         if(a.HideSelectControls!=b.HideSelectControls)m|=ModuleArea.Wardrobe;
-        if(a.ThemeMap!=b.ThemeMap||a.ThemeShop!=b.ThemeShop||a.ThemeMerchant!=b.ThemeMerchant||a.ThemeCamp!=b.ThemeCamp||
+        if(a.ThemeSelector!=b.ThemeSelector||a.ThemeMap!=b.ThemeMap||a.ThemeShop!=b.ThemeShop||a.ThemeMerchant!=b.ThemeMerchant||a.ThemeCamp!=b.ThemeCamp||
            a.ThemeRewards!=b.ThemeRewards||a.ThemeEvents!=b.ThemeEvents)
             m|=ModuleArea.Scenes;
         return m;

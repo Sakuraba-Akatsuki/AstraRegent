@@ -1,12 +1,19 @@
 # Astra 星穹龙姬
 
-[English](README.en.md) · **[下载 0.6.1 四合一手装包](https://github.com/Sakuraba-Akatsuki/AstraRegent/releases/download/v0.6.1/AstraRegent-0.6.1.zip)** · [Steam 创意工坊](https://steamcommunity.com/sharedfiles/filedetails/?id=3854831271) · [两分半视频](https://github.com/Sakuraba-Akatsuki/AstraRegent/releases/download/v0.6.0/AstraRegent-0.6.0-Trailer.mp4) · [更新公告](docs/CHANGELOG-0.6.1.txt) · [源码构建](docs/BUILD.md)
+[English](README.en.md) · **[下载 0.6.2 四合一手装包](https://github.com/Sakuraba-Akatsuki/AstraRegent/releases/download/v0.6.2/AstraRegent-0.6.2.zip)** · [Steam 创意工坊](https://steamcommunity.com/sharedfiles/filedetails/?id=3854831271) · [两分半视频](https://github.com/Sakuraba-Akatsuki/AstraRegent/releases/download/v0.6.0/AstraRegent-0.6.0-Trailer.mp4) · [更新公告](docs/CHANGELOG-0.6.2.txt) · [源码构建](docs/BUILD.md)
 
 《杀戮尖塔 2》储君外观模组，作者 **樱庭晓**。无需前置模组，不改卡牌数值、战斗与奖励规则。选择储君后，试着点一下龙姬手里的星仪。
 
 ![巡星礼装与中英字幕](docs/previews/14-Regent.jpg)
 
-**0.6.1 主菜单修复**　与 RitsuLib 一起使用时，开启「全部角色」即可看到云阶和星球。无需关闭主菜单滚动。按钮较多时保留纵向滚动，普通布局仍为横排。
+## 0.6.2 · 辉星星翼与虚空形态
+
+- **辉星星翼**随辉星数变化。6 颗连线，首次攒到 12 颗时展翼。悬停手牌可预览消耗，打出后星光回到掌心。可在「战斗演出」单独关闭星翼。
+- **虚空形态**让月辉王座上的龙姬离座展臂，翻掌降下神殿，化作星尘回座。再次施放只抬腕补星。经典外观沿用坐姿，保留虚空染色与层数提示。
+- **千问**新增 16 句通用接待。单人战败新增三句轮换的告别与星尘声，成功复活不触发。
+- **Alt + U** 打开或关闭设置，**Ctrl + U** 单独切换星盘选人。修复 Skin Changer 先加载时选人互动立绘可能缺失的问题。优化设置入口与 Skin Changer 下拉框的位置，减少和 ArkUI、星盘及外观面板的重叠。
+
+**主菜单修复**　与 RitsuLib 一起使用时，开启「全部角色」即可看到云阶和星球。无需关闭主菜单滚动。按钮较多时保留纵向滚动，普通布局仍为横排。
 
 **星盘选人**　支持 Skin Changer 和扩展名单。超过 8 个可见角色按钮时，点上下箭头或在头像上滚动滚轮即可翻页。
 
@@ -27,7 +34,7 @@
 
 ## 龙姬开口了
 
-单人模式接入 **859 句英语配音** 和中英字幕。选人时口型随录音变化。轻碰星仪、角、脸颊、翅膀和尾巴会有不同回应。想听翅膀的六句，听完一句再点一下。快速点三下脸颊，还能看到她摇头。
+单人模式接入 **龙姬英语配音** 和中英字幕。选人时口型随录音变化。轻碰星仪、角、脸颊、翅膀和尾巴会有不同回应。想听翅膀的六句，听完一句再点一下。快速点三下脸颊，还能看到她摇头。
 
 普通战斗台词默认 30% 概率，至少间隔 12 秒，每分钟最多三句。首次濒危和首领转阶段的反应优先，短声单独计算。斩杀演出只保留原音效。点「专属音效」打开「音效与配音」，可以调节配音频率、音量和字幕。
 
@@ -37,7 +44,7 @@
 | --- | --- |
 | ![千问迎客](docs/previews/17-Counter.jpg) | ![扇后藏牌](docs/previews/18-Qwen.jpg) |
 
-千问说中文，ASTRA 说英文。从「殿下驾到」「龙族的小麻烦」「星星与奶茶」中轮换，三套共十二段。单人进店按配音频率抽选一次，抽中后迎客、看牌、首次购买与离店沿用同一套。没买东西会跳过成交，重复打开货架不会重抽。
+千问说中文，Astra 说英文。单人使用龙姬时，进店按配音频率抽选一次，命中后从「殿下驾到」「龙族的小麻烦」「星星与奶茶」中选一套。没抽中时，千问会从 16 句通用台词中轮换，独自迎客、招呼看货、确认首次成交和送客。重复打开货架不会重抽，没买东西会跳过成交。主题范围选「全部角色」时，其他角色也能听到通用接待。
 
 ## 搭配与演出
 
@@ -45,7 +52,7 @@
 
 ## 安装与升级
 
-**工坊订阅和手动安装任选一种。** 已订阅工坊的玩家无需再下载 ZIP。手动安装请下载上方的 `AstraRegent-0.6.1.zip`（672.1 MB）。GitHub 的 *Code → Download ZIP* 只提供源码。
+**工坊订阅和手动安装任选一种。** 已订阅工坊的玩家无需再下载 ZIP。手动安装请下载上方的 `AstraRegent-0.6.2.zip`。GitHub 的 *Code → Download ZIP* 只提供源码。
 
 1. 完全退出游戏。升级时先把同名旧模块移出游戏的 `mods` 目录备份。
 2. 解压手装包，将其中 `mods` 下的四个文件夹复制到 `Slay the Spire 2/mods/`，避免多套一层 `mods`。

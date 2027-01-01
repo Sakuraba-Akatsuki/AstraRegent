@@ -1,0 +1,43 @@
+Astra 星穹龙姬 0.6.2  |  辉星星翼与虚空形态
+
+这次更新沿用月辉王座 HD 和工坊经典，两套战斗外观都能看到辉星星翼。卡牌数值、费用和结算规则保持不变。
+
+辉星星翼
+• 每颗辉星都会在身后亮起。攒到 6 颗开始连线，每场战斗第一次攒到 12 颗时完整展翼。继续攒星，翼面还会亮起更多星光。
+• 悬停需要辉星的手牌，会预亮要花掉的星点。出牌后，消耗的星光沿着翼骨回到掌心。左下角的数字照常保留。
+• 在「星穹龙姬 → 战斗演出」里可以单独关闭「辉星星翼」。星翼跟随本机龙姬，沿用柔和、标准和华丽三档特效。
+
+虚空形态
+• 月辉王座首次施放时，龙姬离座展臂，翻掌唤出神殿，化作星尘回座。再次施放只抬腕补星。工坊经典保留坐姿，同样有虚空染色、神殿与层数提示。
+• 变身后打出《大爆炸》，龙姬照常振翼，星河退去后仍在神殿。启用 RegentFX 兼容时让出这套虚空场景。
+
+千问的店与战败告别
+• 单人进店仍按配音频率抽选三套对话。没抽中时，千问会独自迎客，看货、第一次成交和离店也有短句，四个环节共 16 句。主题范围选「全部角色」时，其他角色也能听到通用招呼。
+• 单人战败时，龙姬有三句轮换的告别和星尘消散声。如果启程时听过那句约定，告别会优先回应它。成功复活不会触发告别。
+
+界面与兼容
+• Alt + U 直接打开或关闭龙姬设置。Ctrl + U 单独切换星盘选人，关闭后仍能点击龙姬立绘。U 切换主题，Shift + U 切换主题范围。
+• 修复 Skin Changer 先加载时，选中储君偶尔只出现星盘、未显示可互动立绘的问题。
+• 调整龙姬设置入口与换肤下拉框的位置，减少和 ArkUI 设置页、星盘、外观面板的重叠。使用 ArkUI 地图时也可以保留千问商店。想使用龙姬星盘，请关闭 ArkUI 的「06 选人换肤」并重启游戏。
+
+Astra 0.6.2  |  Star Wings and Void Form
+
+Both Moon Throne HD and Classic keep their existing models. Card values, costs and combat rules are unchanged.
+
+Star Wings
+• Each Star adds a point of light behind Astra. The points connect at 6 Stars. The wings unfurl the first time you reach 12 in a fight, and more Stars fill in the wings.
+• Hover over a card to preview which Stars it will spend. Play it to see those points of light flow back to Astra’s palm. The numerical counter stays visible.
+• Turn Star Wings off independently in Astra’s combat effects settings. The wings follow the local Astra and respect the selected effects quality.
+
+Void Form
+• On Moon Throne HD, Astra rises from the throne, turns her palm to summon a temple and returns as stardust. Further casts use a smaller wrist gesture. Classic keeps its seated pose and gains the Void colors, temple and charge indicators.
+• Big Bang retains its wingbeat in Void Form. The temple remains when the galaxy recedes. RegentFX compatibility leaves this scene to RegentFX.
+
+Qwen and Astra
+• Solo visits still roll once for one of three conversations. Otherwise Qwen draws from 16 short lines for greeting, browsing, the first purchase and departure. Other characters can also hear her when the theme applies to everyone.
+• A solo defeat now plays one of three farewells with a stardust sound. One farewell can recall a promise heard at the start of the run. Reviving skips the farewell.
+
+Interface and compatibility
+• Alt + U opens or closes Astra’s settings. Ctrl + U toggles the selection dial while keeping Astra’s portrait interactive. U toggles the theme. Shift + U changes its scope.
+• Fixed a case where loading Skin Changer first left the selection dial visible without Astra’s interactive portrait.
+• Updated the settings tab and Skin Changer placement to avoid overlaps. To keep Astra’s dial with ArkUI, disable ArkUI’s character selection skin and restart.

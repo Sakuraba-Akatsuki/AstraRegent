@@ -14,7 +14,13 @@ internal static class ScenePreferences
         internal string Label(string lang)=>lang switch{"zhs"=>Chinese,"zht"=>Traditional,_=>English};
         internal string Help(string lang)=>lang switch{"zhs"=>Desc,"zht"=>DescTW,_=>DescEN};
     }
-    internal static readonly Option[] Items=[
+    internal static readonly Option Selector=new(ScenePart.Selector,"ThemeSelector","theme_selector",
+        "星盘选人","星盤選人","Star dial",
+        "Ctrl+U 切换选人布局。关闭后恢复原布局，保留龙姬立绘、互动与配音。ArkUI 的选人模块开启时优先使用 ArkUI。",
+        "Ctrl+U 切換選人佈局。關閉後恢復原佈局，保留龍姬立繪、互動與配音。ArkUI 的選人模組開啟時優先使用 ArkUI。",
+        "Ctrl+U switches the character selection layout. Keep Astra's portrait, interactions and voice. ArkUI's character selector takes priority when active.",
+        c=>c.ThemeSelector,(c,b)=>c.ThemeSelector=b);
+    internal static readonly Option[] Cards=[
         new(ScenePart.Map,"ThemeMap","theme_map","地图","地圖","Map",
             "航图、路线、节点与图例。使用其他地图模组时可关闭。",
             "航圖、路線、節點與圖例。使用其他地圖模組時可關閉。",
@@ -46,10 +52,11 @@ internal static class ScenePreferences
             "Story folio, description and choices. Turn off to restore the regular event layout.",
             c=>c.ThemeEvents,(c,b)=>c.ThemeEvents=b)
     ];
+    internal static readonly Option[] Items=[..Cards,Selector];
     internal static ScenePart Mask{
         get{
             var c=AstraSettings.Current;
-            return (c.ThemeMap?ScenePart.Map:0)|(c.ThemeShop?ScenePart.Shop:0)|
+            return (c.ThemeSelector?ScenePart.Selector:0)|(c.ThemeMap?ScenePart.Map:0)|(c.ThemeShop?ScenePart.Shop:0)|
                    (c.ThemeMerchant?ScenePart.Merchant:0)|(c.ThemeCamp?ScenePart.Camp:0)|
                    (c.ThemeRewards?ScenePart.Rewards:0)|(c.ThemeEvents?ScenePart.Events:0);
         }
@@ -67,6 +74,8 @@ internal static class ScenePreferences
                 ["ASTRA_REGENT-VISUALS.title"]=lang switch{"zhs"=>"角色外观","zht"=>"角色外觀",_=>"Character appearance"},
                 ["ASTRA_REGENT-ENABLE_UI_ICONS.title"]=lang switch{"zhs"=>"头像、玩家标记、战斗与遗物图标","zht"=>"頭像、玩家標記、戰鬥與遺物圖示",_=>"Portraits, player markers, HUD and relic icons"},
                 ["ASTRA_REGENT-CHARACTER_LAYER.title"]=lang switch{"zhs"=>"龙姬形象总开关","zht"=>"龍姬形象總開關",_=>"Character appearance"},
+                ["ASTRA_REGENT-ENABLE_ASTRAL_WINGS.title"]=lang switch{"zhs"=>"辉星星翼","zht"=>"輝星星翼",_=>"Star Wings"},
+                ["ASTRA_REGENT-ENABLE_ASTRAL_WINGS.description"]=lang switch{"zhs"=>"6 颗连星，12 颗展翼，消耗时星光归掌。","zht"=>"6 顆連星，12 顆展翼，消耗時星光歸掌。",_=>"Stars link at 6 and unfurl into wings at 12. Spent Stars return to the hand."},
                 ["ASTRA_REGENT-PRESENTATION_LAYER.title"]=lang switch{"zhs"=>"战斗演出总开关","zht"=>"戰鬥演出總開關",_=>"Combat presentation"},
                 ["ASTRA_REGENT-ENABLE_MERCHANT.title"]=lang switch{"zhs"=>"商店里的玩家立绘","zht"=>"商店裡的玩家立繪",_=>"Player in shop"},
                 ["ASTRA_REGENT-ENABLE_REST_SITE.title"]=lang switch{"zhs"=>"休息时的玩家立绘","zht"=>"休息時的玩家立繪",_=>"Player at rest"}

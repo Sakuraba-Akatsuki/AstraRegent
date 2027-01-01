@@ -54,7 +54,7 @@ internal static partial class MoonInterface
             });
         }
         void Performance(Control pane){
-            const float step=107,top=80;
+            const float step=85,top=80;
             Setting(pane,L("特效强度","特效強度","Effects"),L("画面亮度与动效","畫面亮度與動效","Light and motion"),top,step);
             Segments(pane,"Tier",top,step,[L("柔和","柔和","Soft"),L("标准","標準","Standard"),L("华丽","華麗","Radiant")],
                 ()=>Cfg.FxTier,v=>{Cfg.FxTier=v;AstraSettings.NotifyChanged();});
@@ -64,9 +64,12 @@ internal static partial class MoonInterface
             Setting(pane,L("斩杀门槛","斬殺門檻","Finisher threshold"),L("致命一击的总伤害","致命一擊的總傷害","Total damage of a fatal hit"),top+2*step,step);
             ScaleRow(pane,"Threshold",top+2*step,step,0,300,5,()=>Cfg.KillShowMinDamage,v=>Cfg.KillShowMinDamage=v,
                 v=>v==0?L("不限","不限","Any"):v+"+");
-            Setting(pane,L("战报停留","戰報停留","Report duration"),L("斩杀后显示战报的时长","斬殺後顯示戰報的時長","After a finisher"),top+3*step,step,true);
+            Setting(pane,L("战报停留","戰報停留","Report duration"),L("斩杀后显示战报的时长","斬殺後顯示戰報的時長","After a finisher"),top+3*step,step);
             ScaleRow(pane,"Report",top+3*step,step,2,10,1,()=>Cfg.KillShowReportSeconds,v=>Cfg.KillShowReportSeconds=v,
                 v=>v+(English?" s":" 秒"));
+            Setting(pane,L("辉星星翼","輝星星翼","Star Wings"),L("随持有辉星展开，消耗时归掌","隨持有輝星展開，消耗時歸掌","Wings follow Stars spent and gained"),top+4*step,step,true);
+            Segments(pane,"AstralWings",top+4*step,step,[L("关闭","關閉","Off"),L("开启","開啟","On")],
+                ()=>Cfg.EnableAstralWings?1:0,i=>{Cfg.EnableAstralWings=i==1;AstraSettings.NotifyChanged();});
         }
         void Volume(Control pane){
             const int line=88,top=80;
@@ -80,7 +83,7 @@ internal static partial class MoonInterface
             Choice("Voice",1,L("角色配音","角色配音","Character voice"),L("单人选人和战斗","單人選人和戰鬥","Selection and battles"),()=>Cfg.VoiceEnabled,x=>Cfg.VoiceEnabled=x);
             Setting(pane,L("语音音量","語音音量","Voice volume"),L("不影响战斗音效","不影響戰鬥音效","Independent of effects"),top+2*line,line);
             ScaleRow(pane,"VoiceVolume",top+2*line,line,0,130,5,()=>Cfg.VoiceVolume,v=>Cfg.VoiceVolume=v,v=>v+"%");
-            Setting(pane,L("触发频率","觸發頻率","Voice frequency"),L("日常反应 · 默认 30%","日常反應 · 預設 30%","Regular lines · default 30%"),top+3*line,line);
+            Setting(pane,L("触发频率","觸發頻率","Voice frequency"),L("日常与对戏 · 0% 千问独说","日常與對戲 · 0% 千問獨說","Shop duets · 0% Qwen solo"),top+3*line,line);
             ScaleRow(pane,"VoiceChance",top+3*line,line,0,100,5,()=>Cfg.VoiceChance,v=>Cfg.VoiceChance=v,v=>v+"%");
             Choice("VoiceSubtitles",4,L("中英字幕","中英字幕","Bilingual subtitles"),L("中文在上 · 英文在下","中文在上 · 英文在下","Chinese above English"),()=>Cfg.VoiceSubtitles,x=>Cfg.VoiceSubtitles=x);
             Choice("VoiceIdle",5,L("待机语音","待機語音","Idle remarks"),L("选人 45 秒 · 战斗 30 秒","選人 45 秒 · 戰鬥 30 秒","Picker 45s · Battle 30s"),()=>Cfg.VoiceIdle,x=>Cfg.VoiceIdle=x);

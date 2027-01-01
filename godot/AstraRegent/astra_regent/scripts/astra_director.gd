@@ -2282,7 +2282,7 @@ func _on_card_played_ex(card_id: String, is_attack: bool, target_offset: Vector2
 			if _pose == "void":
 				get_tree().create_timer(0.32).timeout.connect(_void_open.bind(_sound_generation))
 		if bool(_get_setting("enable_card_vfx", true)) and not instant:
-			if not regentfx_compat:
+			if not regentfx_compat and _pose!="void":
 				_bind_firmament()
 				if is_instance_valid(_sky):
 					_sky.call("begin",card_id,_in_sky(Vector2.ZERO),_in_sky(target_offset),_fx_tier(),strength)
@@ -2298,9 +2298,12 @@ func _on_card_played_ex(card_id: String, is_attack: bool, target_offset: Vector2
 			_action_lock_until = now + _locked_dur
 			_combo_hits_seen = 0
 			_play_spine(_locked_anim, true)
-			if not instant and CUTIN_CARDS.has(card_id) and bool(_get_setting("enable_cutin", true)):
+			# The transforming face takes the place of the generic portrait
+			# and ring during Void Form. Leave other cards and settings alone.
+			var throne_scene:=_pose=="void" and not regentfx_compat and bool(_get_setting("enable_card_vfx",true))
+			if not throne_scene and not instant and CUTIN_CARDS.has(card_id) and bool(_get_setting("enable_cutin", true)):
 				_flash_cutin(str(CUTIN_CARDS[card_id]), 0.83)
-			if not instant and bool(_get_setting("enable_card_vfx", true)):
+			if not throne_scene and not instant and bool(_get_setting("enable_card_vfx", true)):
 				_pulse_rim_light(arch_col, 0.35 if _pose == "seven" else 0.42)
 				_trigger_combat_halo(arch_col, 0.63, _pose != "void")
 			return
@@ -3550,11 +3553,20 @@ func _v5_reflect(point: Vector2,amount: int) -> void:
 var _hd_prior_filter := CanvasItem.TEXTURE_FILTER_PARENT_NODE
 var _hd_original: Material
 var _hd_normal: ShaderMaterial
+const VOID_ART := preload("res://astra_regent/scripts/astra_rp_vd_void.gd")
 const _HD_FRAG := """
 shader_type canvas_item;
 render_mode unshaded;
+""" + VOID_ART.INK + """
+uniform vec2 void_home;
+uniform vec4 void_basis;
 varying vec4 vertex_color;
-void vertex(){ vertex_color=COLOR; }
+varying vec2 void_local;
+void vertex(){
+    vertex_color=COLOR;
+    vec2 p=(MODEL_MATRIX*vec4(VERTEX,0.,1.)).xy-void_home;
+    void_local=vec2(dot(p,void_basis.xy),dot(p,void_basis.zw));
+}
 vec4 tap(sampler2D tex,vec2 uv,float level) {
     vec4 c=textureLod(tex,uv,level);
     return vec4(c.rgb*c.a,c.a);
@@ -3580,6 +3592,10 @@ void fragment(){
     float delta=dot(rgb-near_rgb,vec3(.23,.65,.12));
     float contrast=mix(.32,.62,smoothstep(1.,4.25,px));
     rgb+=clamp(delta*contrast,-.125,.09)*smoothstep(.20,.68,min(core.a,rim.a));
+    if(void_ink.x>.001 && a>.001){
+        float edge=clamp(abs(delta)*1.55+max(0.,core.a-rim.a)*3.4+1.-a,0.,1.);
+        rgb=vf_dye(rgb,(void_local+vec2(0.,194.))*.0092,edge,0.,.0);
+    }
     COLOR=vec4(clamp(rgb,vec3(.0),vec3(1.)),a)*vertex_color;
 }
 """

@@ -40,6 +40,18 @@ internal static class AstralWardrobe
             else Close(screen);
         }catch(Exception ex){GD.PrintErr("ASTRA_SELECT selector unavailable: "+ex);}
     }
+    // A selector can restore the character after our Harmony callback or
+    // replace its button while the lobby stays open. Reuse the same view,
+    // and never select a character or change the active skin here.
+    internal static void Reconcile(NCharacterSelectScreen screen,NCharacterSelectButton? current)
+    {
+        if(!RegentSkin.Managed||!RegentSkin.Active)return;
+        if(current is not {IsRandom:false,IsLocked:false,Character:Regent}||
+           screen.Lobby?.LocalPlayer.character is not Regent)current=null;
+        if(Windows.TryGetValue(screen,out var view)){
+            if(!view.Tracks(current))view.Track(current);
+        }else if(current!=null)Update(screen,current);
+    }
     internal static void Close(NCharacterSelectScreen screen)
     {
         if(!GodotObject.IsInstanceValid(screen))return;
@@ -228,6 +240,7 @@ internal sealed class OutfitView
         if(!root.IsQueuedForDeletion()&&GodotObject.IsInstanceValid(parent)&&!parent.IsQueuedForDeletion())root.QueueFree();
     }
 
+    internal bool Tracks(NCharacterSelectButton? button)=>ReferenceEquals(tracked,button);
     internal void Track(NCharacterSelectButton? button)
     {
         if(disposed)return;
@@ -256,12 +269,16 @@ internal sealed class OutfitView
 
     readonly MeridianSlot meridian=new();
     readonly MoonInterface.SkinPlacement arkPicker=new();
-    bool starPanel, lastTheme;
+    bool starPanel, lastTheme, lastDial;
     bool PopupWardrobe=>MoonInterface.ThemeOn||MoonInterface.ArkSelector;
     void CheckSelection()
     {
         if(disposed)return;
-        if(lastTheme!=MoonInterface.ThemeOn){lastTheme=MoonInterface.ThemeOn;starPanel=false;SetZoom(false);if(selected)Sync();else Layout();} bool active=MatchesSelection();
+        if(lastTheme!=MoonInterface.ThemeOn||lastDial!=AstraSettings.Current.ThemeSelector){
+            lastTheme=MoonInterface.ThemeOn;lastDial=AstraSettings.Current.ThemeSelector;
+            starPanel=false;SetZoom(false);if(selected)Sync();else Layout();
+        }
+        bool active=MatchesSelection();
         meridian.Sync(parent, active ? parent.GetNodeOrNull<Control>(RegentScene) : null);
         if(active==selected)return;
         selected=active;
@@ -451,6 +468,8 @@ internal sealed class OutfitView
             reveal.Text=expanded?(Zh?"收起外观":"Close panel"):(Zh?"外观搭配":"Appearance");
         }else{
             reveal.Position=expanded?new Vector2(295,10):new Vector2(MoonInterface.ThemeOn?50:0,(MoonInterface.ThemeOn?top+423:top-68)-root.Position.Y);
+            if(!ark&&!expanded&&MoonInterface.ThemeOn&&!AstraSettings.Current.ThemeSelector)
+                reveal.Position=new Vector2(Math.Max(202,(vp.X-1920)*.5f+262f),vp.Y-332)-root.Position;
             if(ark&&!expanded)reveal.Position=new Vector2(Math.Max(235,vp.X*.15f),vp.Y-331)-root.Position;
             reveal.Size=expanded?new Vector2(105,43):new Vector2(Zh?197:220,54);
             reveal.Text=expanded?(Zh?"隐藏":"Hide"):(Zh?"外观与调速":"Show controls");

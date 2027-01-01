@@ -1,12 +1,19 @@
 # Astra · Regent skin for Slay the Spire 2
 
-[简体中文](README.md) · **[Download v0.6.1 for Windows](https://github.com/Sakuraba-Akatsuki/AstraRegent/releases/download/v0.6.1/AstraRegent-0.6.1.zip)** · [Steam Workshop](https://steamcommunity.com/sharedfiles/filedetails/?id=3854831271) · [Watch the trailer](https://github.com/Sakuraba-Akatsuki/AstraRegent/releases/download/v0.6.0/AstraRegent-0.6.0-Trailer.mp4) · [Release notes](docs/CHANGELOG-0.6.1.txt) · [Build from source](docs/BUILD.md)
+[简体中文](README.md) · **[Download v0.6.2 for Windows](https://github.com/Sakuraba-Akatsuki/AstraRegent/releases/download/v0.6.2/AstraRegent-0.6.2.zip)** · [Steam Workshop](https://steamcommunity.com/sharedfiles/filedetails/?id=3854831271) · [Watch the trailer](https://github.com/Sakuraba-Akatsuki/AstraRegent/releases/download/v0.6.0/AstraRegent-0.6.0-Trailer.mp4) · [Release notes](docs/CHANGELOG-0.6.2.txt) · [Build from source](docs/BUILD.md)
 
 A cosmetic overhaul of the Regent by **樱庭晓 (Sakuraba-Akatsuki)**. No required mods. Cards, combat rules and rewards are unchanged. Pick the Regent and tap the astrolabe in Astra's hand.
 
 ![Astra's interactive portrait and bilingual captions](docs/previews/14-Regent.jpg)
 
-**0.6.1 main menu fix**  The sky and ringed planet now appear with RitsuLib menu scrolling enabled. Choose All characters. Short menus use the horizontal row and long menus keep the scrollable list.
+## 0.6.2 · Star Wings and Void Form
+
+- **Star Wings** connect at 6 Stars and unfurl the first time you reach 12. Hover over a card to preview its cost. Spent starlight flows back to Astra’s hand. You can disable the wings separately in combat effects settings.
+- **Void Form** lifts Astra from the Moon Throne to summon a temple. She returns as stardust and uses a short gesture on later casts. Classic retains its seated pose and gains the same temple, Void colors and charge display.
+- **Qwen** gains 16 short shop lines. Solo defeats have three possible farewells and a stardust sound. Revivals skip the farewell.
+- **Alt + U** opens or closes settings. **Ctrl + U** toggles the selection dial. Fixed a missing interactive portrait when Skin Changer loads first. Adjusted the placement of settings and Skin Changer controls to reduce overlap with ArkUI, the dial and the wardrobe.
+
+**main menu fix**  The sky and ringed planet now appear with RitsuLib menu scrolling enabled. Choose All characters. Short menus use the horizontal row and long menus keep the scrollable list.
 
 **Astrolabe**  Supports Skin Changer and extended rosters. For more than eight visible character buttons, use the arrows or scroll over a portrait to change pages.
 
@@ -27,7 +34,7 @@ A cosmetic overhaul of the Regent by **樱庭晓 (Sakuraba-Akatsuki)**. No requi
 
 ## Hear Astra speak
 
-Solo play includes **859 English voice lines** with bilingual captions. The selection model has lip sync. Touch her astrolabe, horns, face, wings or tail. Wait for each wing reply before tapping again to hear all six, or tap a cheek three times quickly.
+Solo play includes **English voice acting** with bilingual captions. The selection model has lip sync. Touch her astrolabe, horns, face, wings or tail. Wait for each wing reply before tapping again to hear all six, or tap a cheek three times quickly.
 
 Regular battle chatter defaults to 30%, with a minimum interval of 12 seconds and up to three lines per minute. Critical health and boss phase reactions take priority. Finishers keep their original effects. Open Sound effects to adjust voice volume, frequency and captions.
 
@@ -37,7 +44,7 @@ Regular battle chatter defaults to 30%, with a minimum interval of 12 seconds an
 | --- | --- |
 | ![Qwen welcomes Astra](docs/previews/17-Counter.jpg) | ![Cards behind the fan](docs/previews/18-Qwen.jpg) |
 
-Qwen speaks Chinese and Astra replies in English. A solo visit rolls once for dialogue, using the configured frequency. Three stories span twelve exchanges. A visit follows one story from greeting to browsing, first purchase and departure. Browsing again does not reroll the story. Skipping a purchase skips the sale line.
+Qwen speaks Chinese and Astra replies in English. Each solo visit with Astra rolls once for one of three stories. Otherwise Qwen draws from 16 short lines to welcome you, show the shelves, acknowledge the first purchase and say goodbye. Reopening the shelves never rerolls the story. Leaving without buying skips the sale line. Other heroes can hear Qwen when the theme applies to all characters.
 
 ## Appearance and effects
 
@@ -45,7 +52,7 @@ Choose Classic, Moon Throne HD or the original Regent as your combat model. Pick
 
 ## Install
 
-Subscribe on Steam Workshop or download `AstraRegent-0.6.1.zip` above (672.1 MB). The GitHub *Code → Download ZIP* archive contains source files only.
+Subscribe on Steam Workshop or download `AstraRegent-0.6.2.zip` above. The GitHub *Code → Download ZIP* archive contains source files only.
 
 1. Quit the game. Move any old Astra folders outside the game’s `mods` directory for safekeeping.
 2. Extract the download and copy the four folders inside `mods` to `Slay the Spire 2/mods/`. Check that you have `mods/AstraRegent/AstraRegent.json`.
